@@ -75,7 +75,7 @@ flowchart TD
 | Banco | `docker compose up -d` | Postgres na porta 5433 |
 | Coleta | `.venv/bin/python src/coleta.py` | `data/bronze/`, `reports/metadados_coleta.csv` |
 | Limpeza | `.venv/bin/python src/tratamento.py` | `data/silver/`, `reports/log_limpeza.csv` |
-| Gold | `.venv/bin/python src/gold.py` | `data/gold/` (Parquet e CSV), schema `dw` |
+| Gold | `.venv/bin/python -m src.gold` (ou `--sem-postgres`) | `data/gold/` (Parquet e CSV), schema `dw` |
 | Notebook | `.venv/bin/jupyter nbconvert --execute --inplace notebooks/projeto_final.ipynb` | gráficos e tabelas |
 
 Todos os scripts podem rodar de novo: a coleta pula o que já foi baixado, e silver, gold e logs são sobrescritos.

@@ -1,9 +1,13 @@
 import argparse
+import csv
 import time
 from pathlib import Path
 
 import geopandas as gpd
 import pandas as pd
+import psycopg
+from dotenv import dotenv_values
+from psycopg import sql
 from pyspark.sql import SparkSession
 from pyspark.sql import functions as F
 
@@ -13,6 +17,26 @@ ROOT = Path(__file__).resolve().parent.parent
 BRONZE = ROOT / "data" / "bronze"
 SILVER = ROOT / "data" / "silver"
 GOLD = ROOT / "data" / "gold"
+ENV_FILE = ROOT / ".env"
+PG_KEYS = {"PG_HOST": "host", "PG_PORT": "port", "PG_DB": "dbname", "PG_USER": "user", "PG_PASSWORD": "password"}
+# dims antes dos fatos; a ordem daqui é a ordem de criação e de carga
+DDL = {
+    "dim_tempo": "id_tempo int primary key, ano int, mes int, trimestre int, nome_mes text, pos_lei_14300 boolean",
+    "dim_municipio": "cod_municipio text primary key, nome text, uf text, regiao text, lat double precision, lon double precision",
+    "dim_distribuidora": "id_distribuidora int primary key, sigla text",
+    "populacao_municipio_ano": "cod_municipio text, ano int, populacao bigint, fonte text, primary key (cod_municipio, ano)",
+    "fato_pedidos_mensal": (
+        "id_tempo int references dim_tempo, cod_municipio text references dim_municipio, "
+        "id_distribuidora int references dim_distribuidora, situacao text, modalidade text, classe_gd text, "
+        "dentro_da_janela boolean, qtd_pedidos bigint, soma_potencia_kw double precision, qtd_atrasados bigint, "
+        "soma_dias_ate_conexao double precision, qtd_com_dias bigint"
+    ),
+    "fato_usinas_mensal": (
+        "id_tempo int references dim_tempo, cod_municipio text references dim_municipio, "
+        "id_distribuidora int references dim_distribuidora, classe_consumo text, modalidade text, "
+        "fonte_geracao text, porte text, qtd_usinas bigint, soma_potencia_kw double precision, qtd_uc_credito bigint"
+    ),
+}
 MESES = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho",
          "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"]
 
@@ -77,10 +101,51 @@ def build_dim_municipio():
     return dim
 
 
+def pg_settings(env_file=ENV_FILE):
+    values = dotenv_values(env_file)
+    if any(values.get(k) is None for k in PG_KEYS):
+        return None
+    return {PG_KEYS[k]: values[k] for k in PG_KEYS}
+
+
+def load_postgres(settings, csv_dir):
+    try:
+        conn = psycopg.connect(**settings)
+    except psycopg.OperationalError as e:
+        raise SystemExit(f"Não consegui conectar ao Postgres ({e}). Rode `docker compose up -d` e tente de novo.")
+    with conn, conn.cursor() as cur:
+        cur.execute("create schema if not exists dw")
+        cur.execute("set search_path to dw")
+        for name in DDL:
+            cur.execute(sql.SQL("drop table if exists dw.{} cascade").format(sql.Identifier(name)))
+        for name, columns in DDL.items():
+            cur.execute(sql.SQL("create table dw.{} ({})").format(sql.Identifier(name), sql.SQL(columns)))
+        for name in DDL:
+            path = csv_dir / f"{name}.csv"
+            with path.open(encoding="utf-8") as f:
+                header = f.readline().rstrip("\r\n").split(";")
+            copy_sql = sql.SQL("copy dw.{} ({}) from stdin (format csv, delimiter ';', header true)").format(
+                sql.Identifier(name), sql.SQL(", ").join(map(sql.Identifier, header)))
+            with cur.copy(copy_sql) as copy, path.open("rb") as f:
+                while chunk := f.read(1 << 20):
+                    copy.write(chunk)
+        for fato in ("fato_pedidos_mensal", "fato_usinas_mensal"):
+            for col in ("id_tempo", "cod_municipio"):
+                cur.execute(sql.SQL("create index {} on dw.{} ({})").format(
+                    sql.Identifier(f"ix_{fato}_{col}"), sql.Identifier(fato), sql.Identifier(col)))
+        for name in DDL:
+            with (csv_dir / f"{name}.csv").open(encoding="utf-8", newline="") as f:
+                n_csv = sum(1 for _ in csv.reader(f, delimiter=";")) - 1
+            cur.execute(sql.SQL("select count(*) from dw.{}").format(sql.Identifier(name)))
+            n_db = cur.fetchone()[0]
+            print(f"dw.{name}: banco={n_db} csv={n_csv}")
+            assert n_db == n_csv, f"dw.{name}: banco {n_db} != csv {n_csv}"
+
+
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--sem-postgres", action="store_true", help="sem efeito por enquanto (carga no Postgres vem depois)")
-    ap.parse_args()
+    ap.add_argument("--sem-postgres", action="store_true", help="não carrega as tabelas no Postgres")
+    args = ap.parse_args()
     t0 = time.time()
     spark = (
         SparkSession.builder.master("local[*]")
@@ -127,7 +192,8 @@ def main():
     counts = {}
     for name, df in tables.items():
         df.write.mode("overwrite").parquet(str(GOLD / name))
-        df.toPandas().to_csv(GOLD / "csv" / f"{name}.csv", sep=";", encoding="utf-8", index=False)
+        # sem convert_dtypes, colunas int com nulo saem como 2012.0 e o COPY para int quebra
+        df.toPandas().convert_dtypes().to_csv(GOLD / "csv" / f"{name}.csv", sep=";", encoding="utf-8", index=False)
         counts[name] = spark.read.parquet(str(GOLD / name)).count()
     print(counts)
 
@@ -146,6 +212,11 @@ def main():
         assert g[f].join(g["dim_distribuidora"], "id_distribuidora", "left_anti").count() == 0, f"{f}: id_distribuidora órfão"
         assert g[f].join(g["dim_tempo"], "id_tempo", "left_anti").count() == 0, f"{f}: id_tempo órfão"
     print(f"validações OK; pedidos {got_ped[0]} / usinas {got_usi[0]}; tempo {time.time() - t0:.0f}s")
+    if not args.sem_postgres:
+        if (settings := pg_settings()) is None:
+            print("PG_* ausente no .env; carga no Postgres pulada")
+        else:
+            load_postgres(settings, GOLD / "csv")
     spark.stop()
 
 

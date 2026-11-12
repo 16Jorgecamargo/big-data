@@ -31,3 +31,31 @@ Rodar os testes:
 ```bash
 .venv/bin/pytest -q
 ```
+
+## Banco (PostgreSQL)
+
+Subir o Postgres e conferir se está saudável:
+
+```bash
+docker compose up -d
+```
+
+O `.env` precisa existir (copie do `.env.example`) e a porta é a 5433 (`PG_PORT`).
+
+Gerar o gold e carregar no schema `dw`:
+
+```bash
+.venv/bin/python -m src.gold
+```
+
+Para gerar só os arquivos (Parquet e CSV) sem carregar no banco:
+
+```bash
+.venv/bin/python -m src.gold --sem-postgres
+```
+
+Consultar uma tabela pelo `psql` do próprio container:
+
+```bash
+docker compose exec postgres psql -U gd_user -d gd -c 'select count(*) from dw.fato_usinas_mensal'
+```

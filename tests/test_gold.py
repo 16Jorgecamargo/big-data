@@ -1,6 +1,8 @@
 from datetime import date
 
-from src.gold import build_dim_tempo, build_fato_pedidos, build_fato_usinas
+import pytest
+
+from src.gold import build_dim_tempo, build_fato_pedidos, build_fato_usinas, load_postgres, pg_settings
 
 
 def test_fato_pedidos_counts_and_drops(spark):
@@ -41,3 +43,16 @@ def test_fato_usinas_without_date_goes_to_minus_one(spark):
     out = {r.id_tempo: r for r in build_fato_usinas(spark.createDataFrame(rows, cols)).collect()}
     assert out[202201].qtd_usinas == 2 and out[202201].soma_potencia_kw == 8.0 and out[202201].qtd_uc_credito == 3
     assert out[-1].qtd_usinas == 1
+
+
+def test_pg_settings_sem_senha_retorna_none(tmp_path):
+    env = tmp_path / ".env"
+    env.write_text("PG_HOST=localhost\nPG_PORT=5433\nPG_DB=gd\nPG_USER=gd_user\n")
+    assert pg_settings(env) is None
+
+
+def test_load_postgres_sem_servidor_pede_docker_compose(tmp_path):
+    settings = {"host": "localhost", "port": 1, "dbname": "gd", "user": "gd_user", "password": "x"}
+    with pytest.raises(SystemExit) as exc:
+        load_postgres(settings, tmp_path)
+    assert "docker compose up -d" in str(exc.value)
