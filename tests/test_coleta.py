@@ -85,7 +85,7 @@ def test_sniff_utf8_comma():
     assert sniff_csv(FIX / "sample_utf8.csv") == ("utf-8", ",")
 
 
-def test_resource_urls_keeps_only_zip_and_csv(monkeypatch):
+def test_resource_urls_keeps_only_zip_csv_and_pdf(monkeypatch):
     payload = {
         "result": {
             "resources": [
@@ -103,6 +103,7 @@ def test_resource_urls_keeps_only_zip_and_csv(monkeypatch):
     assert resource_urls("pacote") == [
         {"name": "a", "url": "u1", "format": "CSV", "size": 10},
         {"name": "c", "url": "u3", "format": "ZIP", "size": None},
+        {"name": "d", "url": "u4", "format": "PDF", "size": 5},
     ]
 
 

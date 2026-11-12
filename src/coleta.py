@@ -113,7 +113,7 @@ def resource_urls(package: str) -> list[dict]:
             "size": int(r["size"]) if r.get("size") else None,
         }
         for r in resources
-        if r["format"].upper() in ("ZIP", "CSV")
+        if r["format"].upper() in ("ZIP", "CSV", "PDF")
     ]
 
 
@@ -196,19 +196,29 @@ def main():
             continue
         package, layout = PACKAGES[key]
         for res in resource_urls(package):
-            zip_name = Path(unquote(urlparse(res["url"]).path)).name
+            file_name = Path(unquote(urlparse(res["url"]).path)).name
+            if res["format"].upper() == "PDF":
+                docs_dir = RAW / "docs"
+                docs_dir.mkdir(exist_ok=True)
+                try:
+                    status = with_retry(lambda: download(res["url"], docs_dir / file_name, res["size"]))
+                    print(f"{file_name}: download {status}", flush=True)
+                except Exception as exc:
+                    # dicionário em PDF é só documentação, não pode derrubar a coleta
+                    print(f"AVISO: {file_name}: download falhou ({exc})", flush=True)
+                continue
             if res["format"].upper() != "ZIP":
                 continue
-            target = layout.get(zip_name) or layout.get(None)
+            target = layout.get(file_name) or layout.get(None)
             if target is None:
                 continue
             dataset, partition_cols = target
-            zip_path = RAW / zip_name
+            zip_path = RAW / file_name
             meta_path = RAW / f"{zip_path.stem}.meta.json"
 
             t0 = time.time()
             status = with_retry(lambda: download(res["url"], zip_path, res["size"]))
-            print(f"{zip_name}: download {status} ({time.time() - t0:.0f}s)", flush=True)
+            print(f"{file_name}: download {status} ({time.time() - t0:.0f}s)", flush=True)
             if status == "skipped" and meta_path.exists():
                 continue
 
@@ -216,7 +226,7 @@ def main():
             with zipfile.ZipFile(zip_path) as zf:
                 zf.extractall(extract_dir)
             csvs = sorted(extract_dir.glob("*.csv"))
-            assert len(csvs) == 1, f"{zip_name}: esperava 1 CSV, achei {len(csvs)}"
+            assert len(csvs) == 1, f"{file_name}: esperava 1 CSV, achei {len(csvs)}"
             for csv_path in csvs:
                 encoding, sep = sniff_csv(csv_path)
                 out_dir = BRONZE / dataset
