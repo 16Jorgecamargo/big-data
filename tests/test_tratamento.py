@@ -3,6 +3,8 @@ from datetime import date
 from pyspark.sql import functions as F
 
 from src.tratamento import (
+    dedup_requests,
+    log_step,
     REGIAO_BY_UF_CODE,
     days_between,
     parse_date,
@@ -38,8 +40,8 @@ def test_parse_date_nulls_out_of_range_empty_and_garbage(spark):
 
 
 def test_parse_decimal(spark):
-    values = ["5,4", "1.234,5", "", "abc"]
-    assert run(spark, values, parse_decimal) == [5.4, 1234.5, None, None]
+    values = ["5,4", "1.234,5", "", "abc", ",55", ",00"]
+    assert run(spark, values, parse_decimal) == [5.4, 1234.5, None, None, 0.55, 0.0]
 
 
 def test_days_between(spark):
@@ -61,3 +63,32 @@ def test_person_type(spark):
 def test_regiao_by_uf_code():
     assert REGIAO_BY_UF_CODE["3"] == "Sudeste"
     assert len(REGIAO_BY_UF_CODE) == 5
+
+
+def test_dedup_requests_one_row_per_protocol(spark):
+    cols = "sig_agente_distribuicao string, num_protocolo string, dat_prz_envio string, dat_inj string, dat_vistoria string, dat_orcamento_conexao string, dsc_status_conexao string"
+    df = spark.createDataFrame(
+        [
+            ("Cemig-D", "100", "2023-03-20", None, None, None, "Pedidos em Estoque"),
+            ("Cemig-D", "100", "2023-04-20", None, "2022-05-01", None, "Pedidos em Estoque"),
+            ("Cemig-D", "100", "2023-05-20", "2022-06-01", "2022-05-01", "2022-04-01", "Pedidos Conectados"),
+            ("Cemig-D", "2,02E+13", "2023-05-20", None, None, None, "Pedidos em Estoque"),
+            ("Cemig-D", "2,02E+13", "2023-05-20", None, None, None, "Pedidos Negados"),
+            ("RGE", "100", "2023-03-20", None, None, None, "Pedidos em Estoque"),
+        ],
+        cols,
+    )
+    out = {r["num_protocolo"] + r["sig_agente_distribuicao"]: r for r in dedup_requests(df).collect()}
+    assert len(out) == 3
+    assert out["100Cemig-D"]["dsc_status_conexao"] == "Pedidos Conectados"
+    assert out["100Cemig-D"]["protocolo_ambiguo"] is False
+    assert out["100RGE"]["dat_prz_envio"] == "2023-03-20"
+    assert out["2,02E+13Cemig-D"]["protocolo_ambiguo"] is True
+
+
+def test_log_counts():
+    log = []
+    log_step(log, "p", "d", "j", 10, 7)
+    log_step(log, "p", "d", "j", 10, 10, affected=4)
+    assert log[0]["linhas_afetadas"] == log[0]["linhas_antes"] - log[0]["linhas_depois"] == 3
+    assert log[1]["linhas_afetadas"] == 4 and log[1]["linhas_antes"] == log[1]["linhas_depois"]

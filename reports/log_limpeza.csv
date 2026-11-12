@@ -1,0 +1,43 @@
+problema,decisao,justificativa,linhas_antes,linhas_depois,linhas_afetadas
+pedidos: nomes de colunas em CamelCase e tudo texto na bronze,Renomear para snake_case e converter tipos só na silver (datas e decimais com regras próprias),Bronze fica intocada; cast tolerante devolve nulo em vez de estourar,58229236,58229236,0
+pedidos: cada pedido se repete em várias fotos mensais (DatPrzEnvio),"Um pedido = (distribuidora, protocolo com trim); fica a linha de maior DatPrzEnvio, desempate pelas datas mais avançadas",A foto mais recente traz o estado atual do pedido; contar linhas brutas inflaria os pedidos,58229236,1707601,56521635
+pedidos: linhas idênticas e protocolos repetidos na mesma foto,Resolvidas pelo grão do pedido (não precisa dropDuplicates separado); contagem = linhas repetidas dentro da foto mais recente,Evita contar o mesmo pedido duas vezes,1707601,1707601,189348
+pedidos: protocolo em notação científica ('E+') ou colidindo na mesma foto,Manter na silver com protocolo_ambiguo=true; excluir das contagens por pedido na gold,"A chave (distribuidora, protocolo) junta pedidos diferentes nesses casos",1707601,1707601,10988
+pedidos: dat_solicitacao inválida (fora de 2012-01-01..2026-10-28 ou não interpretável),Nulificar a data e manter a linha,Datas como 0222 ou 9999 distorcem durações; nulo não distorce,1707601,1707601,0
+pedidos: dat_conexao inválida (fora de 2012-01-01..2026-10-28 ou não interpretável),Nulificar a data e manter a linha,Datas como 0222 ou 9999 distorcem durações; nulo não distorce,1707601,1707601,114
+pedidos: dat_limite inválida (fora de 2012-01-01..2026-10-28 ou não interpretável),Nulificar a data e manter a linha,Datas como 0222 ou 9999 distorcem durações; nulo não distorce,1707601,1707601,2769
+pedidos: dat_orcamento inválida (fora de 2012-01-01..2026-10-28 ou não interpretável),Nulificar a data e manter a linha,Datas como 0222 ou 9999 distorcem durações; nulo não distorce,1707601,1707601,1
+pedidos: dat_vistoria inválida (fora de 2012-01-01..2026-10-28 ou não interpretável),Nulificar a data e manter a linha,Datas como 0222 ou 9999 distorcem durações; nulo não distorce,1707601,1707601,0
+pedidos: dat_conexao anterior à solicitação,Manter a data; duração fica nula (days_between nunca devolve negativo),Ordem impossível não pode virar duração,1707601,1707601,33429
+pedidos: dat_vistoria anterior à solicitação,Manter a data; duração fica nula (days_between nunca devolve negativo),Ordem impossível não pode virar duração,1707601,1707601,29929
+pedidos: dat_orcamento anterior à solicitação,Manter a data; duração fica nula (days_between nunca devolve negativo),Ordem impossível não pode virar duração,1707601,1707601,34715
+pedidos: dat_limite anterior à solicitação,Manter a data; duração fica nula (days_between nunca devolve negativo),Ordem impossível não pode virar duração,1707601,1707601,1843
+pedidos: solicitação fora da janela oficial 2022-01-07..2023-01-07,Marcar dentro_da_janela=false e manter,Q3/Q4 só valem na janela; fora dela fica para checagem,1707601,1707601,125455
+pedidos: potência <= 0 ou > 5000 kW,Nulificar a potência e manter a linha,5.000 kW é o teto da minigeração; valor <= 0 é erro de cadastro; sem imputar,1707601,1707601,7408
+pedidos: outliers de potência por classe_gd,"Marcar flag_outlier_potencia (cerca IQR 1,5x por classe: mini: [-875.00, 2125.00]; micro: [-5.00, 19.00]) sem remover",Sistemas grandes são reais; só sinalizar,1707601,1707601,232578
+pedidos: categorias vazias,Trocar vazio por 'ignorado' (motivo_situacao fica nulo: vazio significa sem não aceitação),Evita perder linhas em agrupamentos,1707601,1707601,72556
+pedidos: subgrupo fora do dicionário e caixa/espaços diferentes,"trim, caixa alta, sem acento; mapa AS->A5, A4a->A4, B4a->B4; modalidade e fonte também mapeadas",Mesma categoria com rótulos distintos quebra agrupamentos e comparação com as usinas,1707601,1707601,530
+"pedidos: município fora do IBGE (vazio, malformado ou inexistente)",Manter com cod_municipio='ignorado'; fica fora das taxas por habitante,Sem código válido não há população,1707601,1707601,0
+pedidos: CPF/CNPJ e nome do titular (dado pessoal),Descartar NumCPFCNPJ e o nome; tipo_pessoa não existe nos pedidos,"LGPD; o NumCPFCNPJ dos pedidos é o CNPJ da distribuidora (igual ao NumCNPJDistribuidora das usinas), então tipo_pessoa seria sempre PJ e enganaria",1707601,1707601,0
+pedidos: fonte de geração fora de solar/hidráulica/eólica,Mapear para 'OUTROS',Poucas linhas; agrupar evita categorias soltas,1707601,1707601,596
+pedidos: colunas constantes ou sem uso,"Descartar DatGeracaoConjuntoDados (constante), NomUF (a partição uf já traz a sigla) e demais campos fora do modelo","Sem informação nova; colunas, não linhas, são afetadas",1707601,1707601,0
+pedidos: população por município e ano,"Junção por (cod_municipio, ano de dat_solicitacao); sem data, ano fora de 2021..2025 ou município 'ignorado' ficam sem população (sem clipar)","População só existe de 2021 a 2025. Sem correspondência: 13829 (0.81%): 2887 sem data, 10942 com ano fora do intervalo, 0 com município ignorado (podem se sobrepor)",1707601,1707601,13829
+pedidos: variáveis derivadas,dat_conexao=DatInj (início da injeção); dias_ate_conexao; atrasado = dat_conexao > dat_limite (nulo se faltar uma); ano_mes; classe_gd (micro <= 75 kW); regiao pelo 1º dígito do código do município,"Insumo da gold; colunas novas, nenhuma linha alterada",1707601,1707601,0
+usinas: nomes em CamelCase e tudo texto na bronze,Renomear para snake_case e converter tipos só na silver,Bronze fica intocada,4735908,4735908,0
+usinas: mesmo cod_empreendimento em mais de uma linha (inclui duplicatas exatas),Ficar com a atualização cadastral mais recente,Uma usina = um código,4735908,4735908,0
+técnicas FV: linhas com colunas deslocadas (DatConexao não é data e campos numéricos com texto),Descartar as linhas,Os valores não são recuperáveis,4665875,4665695,180
+técnicas FV: chave repetida,Manter uma linha por código,Evita multiplicar usinas no join,4665695,4665695,0
+usinas: sem linha nas técnicas FV (junção left por CodEmpreendimento = CodGeracaoDistribuida),"Manter a usina com fabricante, módulos, área e dat_conexao nulos",76398 sem técnica (1.61%); 76522 ficam sem dat_conexao e fora da série mensal,4735908,4735908,76398
+técnicas FV: DatConexao fora de 2012-01-01..2026-11-10,Nulificar a data e manter a usina,Data absurda distorce a série temporal,4735908,4735908,124
+técnicas FV: módulos > 20.000 ou <= 0,Nulificar qtd_modulos,Fisicamente impossível para micro/minigeração,4735908,4735908,239
+técnicas FV: área do arranjo > 100.000 m² ou <= 0,Nulificar area_arranjo_m2,Fisicamente impossível,4735908,4735908,576
+usinas: potência <= 0 ou > 5000 kW,Nulificar e manter a linha,Mesmo critério dos pedidos,4735908,4735908,6
+usinas: outliers de potência por classe_gd,"Marcar flag_outlier_potencia (cerca IQR 1,5x por classe: mini: [-587.50, 1272.50]; micro: [-2.39, 14.65]) sem remover",Sistemas grandes são reais,4735908,4735908,604646
+usinas: categorias vazias,Trocar vazio por 'ignorado',Evita perder linhas em agrupamentos,4735908,4735908,514
+usinas: subgrupo/modalidade/fonte/classe com rótulos e caixas diferentes,"trim, caixa alta, sem acento e mapas (modalidade e fonte alinhadas aos pedidos; REBR -> RESIDENCIAL BAIXA RENDA)",Permite comparar usinas e pedidos,4735908,4735908,3854
+usinas: fonte fora de solar/hidráulica/eólica,Mapear para 'OUTROS',Poucas linhas; agrupar evita categorias soltas,4735908,4735908,572
+usinas: município fora do IBGE,Manter com cod_municipio='ignorado',Sem código válido não há população,4735908,4735908,0
+usinas: CPF/CNPJ e nome do titular (dado pessoal),CPF/CNPJ vira tipo_pessoa (cai para SigTipoConsumidor se ilegível); nome nunca sai da bronze,LGPD; 2108 linhas ficam 'ignorado',4735908,4735908,0
+usinas: colunas 100% vazias ou constantes,"Descartar CodSubGrupoTarifario, SigModalidadeEmpreendimento, AnmPeriodoReferencia, DatGeracaoConjuntoDados e campos sem uso (CEP, subestação, CNPJ da distribuidora)","Sem informação; colunas, não linhas, são afetadas",4735908,4735908,0
+usinas: população por município e ano,"Junção por (cod_municipio, 2025): população mais recente para taxas de estoque",Sem correspondência (município 'ignorado' ou fora do IBGE): 0 (0.00%),4735908,4735908,0
+distribuidoras com siglas diferentes entre pedidos e usinas,"Só trim + caixa alta; harmonização completa fica fora do escopo (comparar só por UF/município, não por distribuidora)","52 siglas nos pedidos, 103 nas usinas, 21 em comum",1707601,1707601,31
