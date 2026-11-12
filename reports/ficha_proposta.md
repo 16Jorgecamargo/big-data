@@ -17,22 +17,22 @@ A geração distribuída solar explodiu no Brasil nos últimos anos. As distribu
 
 A ANEEL disponibiliza um dicionário de dados em PDF para cada conjunto. Ele será a referência para a documentação das variáveis.
 
-A coleta baixa os arquivos ZIP/CSV, e não os Parquet prontos. Assim, o projeto trata o separador `;`, a codificação latin-1 e a estrutura dos ZIPs, e a comparação CSV × Parquet da Etapa 1 usa dados de fato convertidos por nós.
+A coleta baixa os arquivos ZIP/CSV, e não os Parquet prontos. Assim, o projeto trata o separador `;`, a codificação (UTF-8, verificada na coleta) e a estrutura dos ZIPs, e a comparação CSV × Parquet da Etapa 1 usa dados de fato convertidos por nós.
 
 **Chave de integração:** código IBGE do município, com 7 dígitos, em todas as bases.
 
 ## Recorte
 
 - **UFs:** as 27 unidades federativas.
-- **Período:** de janeiro de 2021 até o último mês completo disponível. *Período a confirmar na coleta*, depois de checar a cobertura real das datas de solicitação e de conexão. O recorte cobre antes e depois da Lei 14.300/2022, cujas novas regras de compensação passam a valer em 2023. O recorte deve cobrir pelo menos 36 meses.
+- **Período:** de janeiro de 2021 até o último mês completo disponível. *Cobertura observada na coleta (snapshot de 28/10/2026):* datas de solicitação de 19/01/2015 a 19/09/2026, mas só 0,6% das linhas ficam fora de 2022 a 2024 e os meses de 2026 têm poucos registros. Recorte proposto: janeiro de 2021 a dezembro de 2025 (60 meses), tratando 2026 como parcial. O recorte cobre antes e depois da Lei 14.300/2022, cujas novas regras de compensação passam a valer em 2023. O recorte deve cobrir pelo menos 36 meses.
 
 ## Volume estimado
 
 | Base | Linhas | Observação |
 |---|---|---|
-| Pedidos de conexão (MMGD) | 35.809.984 | 5 arquivos regionais, 21 colunas |
+| Pedidos de conexão (MMGD) | 58.229.236 | 5 arquivos regionais, 21 colunas (CSV de 28/10/2026; os Parquet prontos da ANEEL, que não usamos, informam 35.809.984 linhas, divergência ainda sem explicação fechada) |
 | Usinas de geração distribuída | 4.735.908 | 31 colunas |
-| Informações técnicas fotovoltaicas | 4.665.874 | 12 colunas |
+| Informações técnicas fotovoltaicas | 4.665.875 | 12 colunas |
 
 O requisito de pelo menos 5 milhões de linhas é atendido só pelos pedidos de conexão. Volumes são contagens informadas pela ANEEL (CKAN, 2026-11-12), a confirmar na coleta.
 

@@ -2,8 +2,9 @@ from pathlib import Path
 
 import pytest
 import requests
+from pyspark.sql.types import StringType
 
-from src.coleta import download, resource_urls, sniff_csv, with_retry
+from src.coleta import csv_to_bronze, download, resource_urls, sniff_csv, with_retry
 
 FIX = Path(__file__).parent / "fixtures"
 
@@ -102,3 +103,45 @@ def test_resource_urls_keeps_only_zip_and_csv(monkeypatch):
         {"name": "a", "url": "u1", "format": "CSV", "size": 10},
         {"name": "c", "url": "u3", "format": "ZIP", "size": None},
     ]
+
+
+def test_resource_urls_size_int_and_format_case(monkeypatch):
+    payload = {
+        "result": {
+            "resources": [
+                {"name": "a", "url": "u1", "format": "zip", "size": "10"},
+                {"name": "b", "url": "u2", "format": "Csv", "size": ""},
+            ]
+        }
+    }
+    monkeypatch.setattr(
+        requests, "get", lambda *a, **k: FakeResponse(payload=payload)
+    )
+
+    assert [r["size"] for r in resource_urls("pacote")] == [10, None]
+
+
+def test_csv_to_bronze_keeps_strings(spark, tmp_path):
+    cols = ["DatGeracaoConjuntoDados", "DatSolicitacao", "MdaPotencia", "NomUF"]
+    cols += [f"Extra{i}" for i in range(17)]
+    ufs = ["SÃO PAULO", "PARÁ", "ACRE", "SÃO PAULO", "XX"]
+    lines = [";".join(cols)]
+    for uf in ufs:
+        lines.append(";".join(["2024-01-31", "2022-03-01", '"5,4"', uf] + ["x"] * 17))
+    csv = tmp_path / "in.csv"
+    csv.write_text("\n".join(lines), encoding="latin-1")
+    out = tmp_path / "out"
+
+    info = csv_to_bronze(spark, csv, out, "latin-1", ";", ["ano", "uf"])
+
+    # sem isso o Spark infere ano=2022 como int
+    spark.conf.set("spark.sql.sources.partitionColumnTypeInference.enabled", "false")
+    df = spark.read.parquet(str(out))
+    assert all(f.dataType == StringType() for f in df.schema.fields)
+    assert df.count() == 5
+    assert (out / "ano=2022").is_dir()
+    assert (out / "ano=2022" / "uf=SP").is_dir()
+    assert (out / "ano=2022" / "uf=desconhecido").is_dir()
+    assert df.filter("MdaPotencia = '5,4'").count() == 5
+    assert info["linhas"] == 5 and info["colunas"] == 21
+    assert len(info["hash_colunas"]) == 12
