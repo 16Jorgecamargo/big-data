@@ -8,6 +8,9 @@ from datetime import datetime
 from pathlib import Path
 from urllib.parse import unquote, urlparse
 
+import geobr
+import geopandas as gpd
+import pandas as pd
 import requests
 from charset_normalizer import from_bytes
 from pyspark.sql import SparkSession
@@ -17,6 +20,8 @@ CKAN_URL = "https://dadosabertos.aneel.gov.br/api/3/action/package_show"
 ROOT = Path(__file__).resolve().parent.parent
 RAW = ROOT / "data" / "bronze" / "raw"
 BRONZE = ROOT / "data" / "bronze"
+SIDRA = "https://servicodados.ibge.gov.br/api/v3/agregados"
+POP_YEARS = list(range(2021, 2026))
 META_FIELDS = [
     "arquivo", "url", "baixado_em", "data_geracao_fonte", "linhas", "colunas",
     "hash_colunas", "bytes_zip", "bytes_csv", "bytes_parquet", "encoding",
@@ -163,6 +168,21 @@ def csv_to_bronze(spark, csv_path, out_dir, encoding, sep, partition_cols):
     }
 
 
+def fill_population(df, years):
+    parts = []
+    for code, g in df.groupby("cod_municipio"):
+        g = g.set_index("ano")
+        full = g.reindex(years)
+        full["cod_municipio"] = code
+        # limit_direction both repete o valor mais próximo nas pontas
+        full["populacao"] = (
+            full["populacao"].astype(float).interpolate(limit_direction="both").round().astype(int)
+        )
+        full["fonte"] = full["fonte"].fillna("interpolado")
+        parts.append(full.rename_axis("ano").reset_index())
+    return pd.concat(parts, ignore_index=True)[["cod_municipio", "ano", "populacao", "fonte"]]
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--only", action="append", choices=["pedidos", "usinas", "ibge", "geo"])
@@ -226,6 +246,100 @@ def main():
                     "separador": sep,
                     "status": "ok",
                 }))
+
+    if "ibge" in selected:
+        raw_dir = BRONZE / "ibge" / "raw"
+        raw_dir.mkdir(parents=True, exist_ok=True)
+        # tabela -> (variável, fonte); censo vem depois e prevalece sobre estimativa no mesmo ano
+        tables = {6579: (9324, "estimativa"), 4709: (93, "censo")}
+        frames = []
+        for table, (var, fonte) in tables.items():
+            def fetch_all():
+                resp = requests.get(f"{SIDRA}/{table}/periodos", timeout=60)
+                resp.raise_for_status()
+                years = [y for y in sorted(int(p["id"]) for p in resp.json()) if y in POP_YEARS]
+                url = f"{SIDRA}/{table}/periodos/{'|'.join(map(str, years))}/variaveis/{var}?localidades=N6[all]"
+                resp = requests.get(url, timeout=300)
+                resp.raise_for_status()
+                return years, resp.text
+
+            try:
+                years, text = with_retry(fetch_all)
+                cache = raw_dir / f"{table}_{'-'.join(map(str, years))}.json"
+                cache.write_text(text)
+            except Exception:
+                # sem rede: só serve o cache da mesma tabela (anos desconhecidos aqui, então pega o que existir)
+                cached = sorted(raw_dir.glob(f"{table}_*.json"))
+                if not cached:
+                    raise
+                cache = cached[-1]
+                print(f"ibge: fetch da tabela {table} falhou, usando {cache.name}", flush=True)
+            for item in json.loads(cache.read_text())[0]["resultados"][0]["series"]:
+                for year, value in item["serie"].items():
+                    if value.isdigit() and int(year) in POP_YEARS:
+                        frames.append((item["localidade"]["id"], int(year), int(value), fonte))
+        raw = pd.DataFrame(frames, columns=["cod_municipio", "ano", "populacao", "fonte"])
+        raw = raw.drop_duplicates(["cod_municipio", "ano"], keep="last")
+        # município que só aparece num ano ainda entra na série completa
+        pop = fill_population(raw, POP_YEARS)
+        pop["cod_municipio"] = pop["cod_municipio"].astype(str).str.zfill(7)
+        out_file = BRONZE / "ibge" / "populacao_municipio_ano.parquet"
+        pop.to_parquet(out_file, index=False)
+        print(f"ibge: {len(pop)} linhas, {pop.groupby('ano').size().to_dict()}", flush=True)
+        print(pop.groupby("fonte").size().to_dict(), flush=True)
+        for cache in sorted(raw_dir.glob("*.json")):
+            table = cache.stem.split("_")[0]
+            years = cache.stem.split("_", 1)[1]
+            (RAW / f"sidra_{table}.meta.json").write_text(json.dumps({
+                "arquivo": f"sidra_{table}.json",
+                "url": f"{SIDRA}/{table}/periodos/{years.replace('-', '|')}/variaveis/{tables[int(table)][0]}?localidades=N6[all]",
+                "baixado_em": datetime.fromtimestamp(cache.stat().st_mtime).isoformat(timespec="seconds"),
+                "data_geracao_fonte": "",
+                "linhas": len(pop),
+                "colunas": 4,
+                "hash_colunas": "",
+                "bytes_zip": "",
+                "bytes_csv": "",
+                "bytes_parquet": out_file.stat().st_size,
+                "encoding": "",
+                "separador": "",
+                "status": "ok",
+            }))
+
+    if "geo" in selected:
+        geo_dir = BRONZE / "geo"
+        geo_dir.mkdir(parents=True, exist_ok=True)
+        for name, reader, year in (("uf", geobr.read_state, 2020), ("municipio", geobr.read_municipality, 2022)):
+            path = geo_dir / f"{name}.gpkg"
+            if path.exists():
+                count = len(gpd.read_file(path))
+            else:
+                gdf = with_retry(lambda: reader(year=year))
+                # geobr devolve float; 7 dígitos como texto é a chave do projeto
+                key = "code_muni" if name == "municipio" else "code_state"
+                gdf[key] = gdf[key].astype("int64").astype(str)
+                # grava em temp e renomeia pra não sobrar gpkg pela metade
+                tmp = path.with_suffix(".gpkg.part")
+                tmp.unlink(missing_ok=True)
+                gdf.to_file(tmp, driver="GPKG")
+                tmp.replace(path)
+                count = len(gdf)
+            print(f"geo: {path.name} ok", flush=True)
+            (RAW / f"geobr_{name}.meta.json").write_text(json.dumps({
+                "arquivo": path.name,
+                "url": f"geobr.read_{'state' if name == 'uf' else 'municipality'}(year={year})",
+                "baixado_em": datetime.fromtimestamp(path.stat().st_mtime).isoformat(timespec="seconds"),
+                "data_geracao_fonte": "",
+                "linhas": count,
+                "colunas": "",
+                "hash_colunas": "",
+                "bytes_zip": "",
+                "bytes_csv": "",
+                "bytes_parquet": "",
+                "encoding": "",
+                "separador": "",
+                "status": "ok",
+            }))
 
     # metadados reconstruídos do disco a cada execução
     rows = [json.loads(p.read_text()) for p in sorted(RAW.glob("*.meta.json"))]

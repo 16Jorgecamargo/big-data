@@ -1,10 +1,11 @@
 from pathlib import Path
 
+import pandas as pd
 import pytest
 import requests
 from pyspark.sql.types import StringType
 
-from src.coleta import csv_to_bronze, download, resource_urls, sniff_csv, with_retry
+from src.coleta import csv_to_bronze, fill_population, download, resource_urls, sniff_csv, with_retry
 
 FIX = Path(__file__).parent / "fixtures"
 
@@ -145,3 +146,17 @@ def test_csv_to_bronze_keeps_strings(spark, tmp_path):
     assert df.filter("MdaPotencia = '5,4'").count() == 5
     assert info["linhas"] == 5 and info["colunas"] == 21
     assert len(info["hash_colunas"]) == 12
+
+
+def test_fill_population_interpolates():
+    df = pd.DataFrame({
+        "cod_municipio": ["1100015", "1100015"],
+        "ano": [2021, 2023],
+        "populacao": [100, 120],
+        "fonte": ["estimativa", "estimativa"],
+    })
+    out = fill_population(df, [2021, 2022, 2023, 2024]).set_index("ano")
+    assert out["populacao"].to_dict() == {2021: 100, 2022: 110, 2023: 120, 2024: 120}
+    assert out["fonte"].to_dict() == {
+        2021: "estimativa", 2022: "interpolado", 2023: "estimativa", 2024: "interpolado",
+    }
