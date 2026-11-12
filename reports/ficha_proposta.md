@@ -24,7 +24,9 @@ A coleta baixa os arquivos ZIP/CSV, e não os Parquet prontos. Assim, o projeto 
 ## Recorte
 
 - **UFs:** as 27 unidades federativas.
-- **Período:** de janeiro de 2021 até o último mês completo disponível. *Cobertura observada na coleta (snapshot de 28/10/2026):* datas de solicitação de 19/01/2015 a 19/09/2026, mas só 0,6% das linhas ficam fora de 2022 a 2024 e os meses de 2026 têm poucos registros. Recorte proposto: janeiro de 2021 a dezembro de 2025 (60 meses), tratando 2026 como parcial. O recorte cobre antes e depois da Lei 14.300/2022, cujas novas regras de compensação passam a valer em 2023. O recorte deve cobrir pelo menos 36 meses.
+- **Período:** janeiro de 2021 a dezembro de 2025 (60 meses), com cada base usada onde ela cobre o tempo de verdade:
+  - **Usinas** (conexões desde 2012): série mensal de 2021 a 2025, antes e depois da Lei 14.300/2022, cujas novas regras de compensação valem a partir de 2023. É essa base que garante os 36+ meses.
+  - **Pedidos de conexão:** segundo o dicionário da ANEEL, a base foi montada pelo Ofício Circular nº 5/2023 e cobre só as solicitações feitas entre 07/01/2022 e 07/01/2023. Na coleta (snapshot de 28/10/2026), as datas de solicitação vão de 2015 a 2026, mas cerca de 90% das linhas são de 2022. Os pedidos servem para analisar prazos e gargalos das distribuidoras nesse primeiro ano da lei, não para a série longa.
 
 ## Volume estimado
 
@@ -34,14 +36,14 @@ A coleta baixa os arquivos ZIP/CSV, e não os Parquet prontos. Assim, o projeto 
 | Usinas de geração distribuída | 4.735.908 | 31 colunas |
 | Informações técnicas fotovoltaicas | 4.665.875 | 12 colunas |
 
-O requisito de pelo menos 5 milhões de linhas é atendido só pelos pedidos de conexão. Volumes são contagens informadas pela ANEEL (CKAN, 2026-11-12), a confirmar na coleta.
+O requisito de pelo menos 5 milhões de linhas é atendido pelos pedidos de conexão; o de 36 meses, pelas usinas. Contagens confirmadas na coleta.
 
 ## Perguntas de pesquisa
 
-1. Como evoluíram, mês a mês, os pedidos de conexão e a potência conectada? Houve uma corrida antes da Lei 14.300 e uma queda depois?
+1. Como evoluíram, mês a mês, as conexões e a potência instalada de 2021 a 2025 (base de usinas)? Houve uma corrida antes da Lei 14.300 e uma queda depois?
 2. Quais UFs e municípios têm mais potência solar instalada por 100 mil habitantes?
-3. Quais distribuidoras levam mais tempo entre o pedido e a conexão, e quantas perdem o prazo legal?
-4. Quais são os principais motivos de rejeição ou pendência, e eles mudam entre as regiões?
+3. Nos pedidos de 2022, quais distribuidoras levam mais tempo entre a solicitação e o início da injeção, e quantas perdem o prazo legal?
+4. Nos pedidos de 2022, quais são os principais motivos de rejeição ou pendência, e eles mudam entre as regiões?
 5. Qual é o perfil do que é instalado (classe de consumo, porte, modalidade local ou remota, potência típica) em cada região?
 
 ## Tratamento de dados pessoais
