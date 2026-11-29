@@ -1,0 +1,115 @@
+// Gold: constelação com duas fatos no grão de evento e dimensões conformadas.
+// Chave -1 em toda dimensão = "não informado".
+
+Table dim_tempo {
+  sk_tempo int [pk, note: 'yyyyMMdd; -1 = sem data']
+  data date
+  ano int
+  mes int
+  trimestre int
+  nome_mes varchar
+  ano_mes varchar
+  pos_lei_14300 boolean [note: 'data >= 2023-01-07']
+}
+
+Table dim_municipio {
+  sk_municipio int [pk]
+  cod_ibge varchar [note: '7 dígitos IBGE']
+  nome varchar
+  uf varchar
+  regiao varchar
+  lat double
+  lon double
+}
+
+Table dim_distribuidora {
+  sk_distribuidora int [pk]
+  sigla varchar
+}
+
+Table dim_classe_consumo {
+  sk_classe int [pk]
+  classe_consumo varchar
+  subgrupo_tarifario varchar
+}
+
+Table dim_geracao {
+  sk_geracao int [pk]
+  fonte_geracao varchar
+  porte varchar
+  classe_gd varchar [note: 'micro <= 75 kW < mini']
+}
+
+Table dim_modalidade {
+  sk_modalidade int [pk]
+  modalidade varchar
+}
+
+Table dim_situacao {
+  sk_situacao int [pk]
+  situacao varchar
+  status varchar
+  motivo_situacao varchar
+  necessidade_obras varchar
+}
+
+Table fato_usina {
+  id_usina varchar [pk, note: 'CodEmpreendimento; grão = 1 usina conectada']
+  sk_tempo int [ref: > dim_tempo.sk_tempo, note: 'data de conexão']
+  sk_municipio int [ref: > dim_municipio.sk_municipio]
+  sk_distribuidora int [ref: > dim_distribuidora.sk_distribuidora]
+  sk_classe int [ref: > dim_classe_consumo.sk_classe]
+  sk_geracao int [ref: > dim_geracao.sk_geracao]
+  sk_modalidade int [ref: > dim_modalidade.sk_modalidade]
+  tipo_pessoa varchar [note: 'degenerada: PF/PJ/ignorado']
+  potencia_kw double [note: 'aditiva']
+  qtd_uc_recebe_credito int [note: 'aditiva']
+  qtd_usinas int [note: 'aditiva, sempre 1']
+}
+
+Table fato_pedido {
+  id_pedido varchar [pk, note: 'distribuidora|protocolo; grão = 1 pedido de conexão']
+  sk_tempo int [ref: > dim_tempo.sk_tempo, note: 'data de solicitação']
+  sk_tempo_conexao int [ref: > dim_tempo.sk_tempo, note: 'data de conexão (papel)']
+  sk_municipio int [ref: > dim_municipio.sk_municipio]
+  sk_distribuidora int [ref: > dim_distribuidora.sk_distribuidora]
+  sk_geracao int [ref: > dim_geracao.sk_geracao]
+  sk_modalidade int [ref: > dim_modalidade.sk_modalidade]
+  sk_situacao int [ref: > dim_situacao.sk_situacao]
+  potencia_kw double [note: 'aditiva']
+  dias_ate_conexao int [note: 'não aditiva: mediana/média']
+  atrasado boolean [note: 'não aditiva: taxa']
+  dentro_da_janela boolean [note: 'solicitação entre 2022-01-07 e 2023-01-07']
+  qtd_pedidos int [note: 'aditiva, sempre 1']
+}
+
+Table populacao_municipio_ano {
+  sk_municipio int [ref: > dim_municipio.sk_municipio]
+  ano int
+  populacao int [note: 'semiaditiva: soma entre municípios, nunca entre anos']
+  indexes { (sk_municipio, ano) [pk] }
+}
+
+Table agg_usinas_mes_uf {
+  ano_mes varchar
+  uf varchar
+  regiao varchar
+  qtd_usinas bigint
+  potencia_kw double
+}
+
+Table agg_potencia_per_capita_uf_ano {
+  ano int
+  uf varchar
+  potencia_acumulada_kw double
+  populacao bigint
+  kw_por_100k_hab double
+}
+
+Table agg_prazo_distribuidora {
+  uf varchar
+  sigla varchar
+  qtd_pedidos bigint
+  mediana_dias double
+  taxa_atraso double
+}

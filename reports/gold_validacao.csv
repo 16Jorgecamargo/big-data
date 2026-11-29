@@ -1,0 +1,14 @@
+tabela,linhas,linhas_silver,soma_potencia_kw,soma_silver,chaves_orfas,ok
+fato_usina,4749357,4749357,55133349.48999557,55133349.48999557,0,True
+fato_pedido,1696613,1696613,69439542.02000998,69439542.02000992,0,True
+agg_potencia_per_capita_uf_ano,135,,,,,True
+agg_prazo_distribuidora,92,,,,,True
+agg_usinas_mes_uf,3644,,,,,True
+dim_classe_consumo,71,,,,,True
+dim_distribuidora,135,,,,,True
+dim_geracao,24,,,,,True
+dim_modalidade,6,,,,,True
+dim_municipio,5574,,,,,True
+dim_situacao,185,,,,,True
+dim_tempo,5389,,,,,True
+populacao_municipio_ano,27855,,,,,True
