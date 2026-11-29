@@ -1,0 +1,858 @@
+-- q01_conexoes_mensais
+{
+ "explainVersion": "1",
+ "stages": [
+  {
+   "$cursor": {
+    "queryPlanner": {
+     "namespace": "dw_geracao_distribuida.usinas",
+     "parsedQuery": {
+      "$and": [
+       {
+        "tempo.ano": {
+         "$lte": 2025
+        }
+       },
+       {
+        "tempo.ano": {
+         "$gte": 2021
+        }
+       }
+      ]
+     },
+     "indexFilterSet": false,
+     "queryHash": "49E6B44E",
+     "planCacheShapeHash": "49E6B44E",
+     "planCacheKey": "BB9DD1C4",
+     "optimizationTimeMillis": 0,
+     "maxIndexedOrSolutionsReached": false,
+     "maxIndexedAndSolutionsReached": false,
+     "maxScansToExplodeReached": false,
+     "prunedSimilarIndexes": false,
+     "winningPlan": {
+      "isCached": false,
+      "stage": "PROJECTION_DEFAULT",
+      "transformBy": {
+       "potencia_kw": 1,
+       "tempo.ano_mes": 1,
+       "tempo.data": 1,
+       "_id": 0
+      },
+      "inputStage": {
+       "stage": "FETCH",
+       "inputStage": {
+        "stage": "IXSCAN",
+        "keyPattern": {
+         "tempo.ano": 1,
+         "local.uf": 1
+        },
+        "indexName": "tempo.ano_1_local.uf_1",
+        "isMultiKey": false,
+        "multiKeyPaths": {
+         "tempo.ano": [],
+         "local.uf": []
+        },
+        "isUnique": false,
+        "isSparse": false,
+        "isPartial": false,
+        "indexVersion": 2,
+        "direction": "forward",
+        "indexBounds": {
+         "tempo.ano": [
+          "[2021, 2025]"
+         ],
+         "local.uf": [
+          "[MinKey, MaxKey]"
+         ]
+        }
+       }
+      }
+     },
+     "rejectedPlans": []
+    },
+    "executionStats": {
+     "executionSuccess": true,
+     "nReturned": 378167,
+     "executionTimeMillis": 2950,
+     "totalKeysExamined": 378167,
+     "totalDocsExamined": 378167,
+     "executionStages": {
+      "isCached": false,
+      "stage": "PROJECTION_DEFAULT",
+      "nReturned": 378167,
+      "executionTimeMillisEstimate": 2053,
+      "works": 378168,
+      "advanced": 378167,
+      "needTime": 0,
+      "needYield": 0,
+      "saveState": 153,
+      "restoreState": 153,
+      "isEOF": 1,
+      "transformBy": {
+       "potencia_kw": 1,
+       "tempo.ano_mes": 1,
+       "tempo.data": 1,
+       "_id": 0
+      },
+      "inputStage": {
+       "stage": "FETCH",
+       "nReturned": 378167,
+       "executionTimeMillisEstimate": 1285,
+       "works": 378168,
+       "advanced": 378167,
+       "needTime": 0,
+       "needYield": 0,
+       "saveState": 153,
+       "restoreState": 153,
+       "isEOF": 1,
+       "docsExamined": 378167,
+       "alreadyHasObj": 0,
+       "inputStage": {
+        "stage": "IXSCAN",
+        "nReturned": 378167,
+        "executionTimeMillisEstimate": 531,
+        "works": 378168,
+        "advanced": 378167,
+        "needTime": 0,
+        "needYield": 0,
+        "saveState": 153,
+        "restoreState": 153,
+        "isEOF": 1,
+        "keyPattern": {
+         "tempo.ano": 1,
+         "local.uf": 1
+        },
+        "indexName": "tempo.ano_1_local.uf_1",
+        "isMultiKey": false,
+        "multiKeyPaths": {
+         "tempo.ano": [],
+         "local.uf": []
+        },
+        "isUnique": false,
+        "isSparse": false,
+        "isPartial": false,
+        "indexVersion": 2,
+        "direction": "forward",
+        "indexBounds": {
+         "tempo.ano": [
+          "[2021, 2025]"
+         ],
+         "local.uf": [
+          "[MinKey, MaxKey]"
+         ]
+        },
+        "keysExamined": 378167,
+        "seeks": 1,
+        "dupsTested": 0,
+        "dupsDropped": 0
+       }
+      }
+     }
+    }
+   },
+   "nReturned": 378167,
+   "executionTimeMillisEstimate": 2185
+  },
+  {
+   "$group": {
+    "_id": "$tempo.ano_mes",
+    "qtd_usinas": {
+     "$sum": {
+      "$const": 1
+     }
+    },
+    "potencia_kw": {
+     "$sum": "$potencia_kw"
+    },
+    "_n_pot": {
+     "$sum": {
+      "$cond": [
+       {
+        "$eq": [
+         {
+          "$type": [
+           "$potencia_kw"
+          ]
+         },
+         {
+          "$const": "double"
+         }
+        ]
+       },
+       {
+        "$const": 1
+       },
+       {
+        "$const": 0
+       }
+      ]
+     }
+    },
+    "min_data": {
+     "$min": "$tempo.data"
+    }
+   },
+   "maxAccumulatorMemoryUsageBytes": {
+    "qtd_usinas": 7680,
+    "potencia_kw": 7680,
+    "_n_pot": 7680,
+    "min_data": 4320
+   },
+   "totalOutputDataSizeBytes": 20460,
+   "usedDisk": false,
+   "spills": 0,
+   "spilledDataStorageSize": 0,
+   "numBytesSpilledEstimate": 0,
+   "spilledRecords": 0,
+   "nReturned": 60,
+   "executionTimeMillisEstimate": 2950
+  },
+  {
+   "$set": {
+    "potencia_kw": {
+     "$cond": [
+      {
+       "$gt": [
+        "$_n_pot",
+        {
+         "$const": 0
+        }
+       ]
+      },
+      "$potencia_kw",
+      {
+       "$const": null
+      }
+     ]
+    }
+   },
+   "nReturned": 60,
+   "executionTimeMillisEstimate": 2950
+  },
+  {
+   "$project": {
+    "qtd_usinas": true,
+    "potencia_kw": true,
+    "ano_mes": "$_id",
+    "pos_lei_14300": {
+     "$gte": [
+      "$min_data",
+      {
+       "$const": "2023-01-07 00:00:00"
+      }
+     ]
+    },
+    "_id": false
+   },
+   "nReturned": 60,
+   "executionTimeMillisEstimate": 2950
+  },
+  {
+   "$sort": {
+    "sortKey": {
+     "ano_mes": 1
+    }
+   },
+   "totalDataSizeSortedBytesEstimate": 19020,
+   "usedDisk": false,
+   "spills": 0,
+   "spilledDataStorageSize": 0,
+   "nReturned": 60,
+   "executionTimeMillisEstimate": 2950
+  }
+ ],
+ "queryShapeHash": "E5BB2EC9FDF2901EC231F8BCB394A8FE0540F8D273B5FE4630C4186AF65113EA",
+ "serverInfo": {
+  "host": "ac-6aoikkk-shard-00-01.6e4dyvz.mongodb.net",
+  "port": 27017,
+  "version": "8.0.39-patch-a3d00565977",
+  "gitVersion": "006f5e693ffeb7c76a8833334050a8ff648c2985"
+ },
+ "serverParameters": {
+  "internalQueryFacetBufferSizeBytes": 104857600,
+  "internalQueryFacetMaxOutputDocSizeBytes": 104857600,
+  "internalLookupStageIntermediateDocumentMaxSizeBytes": 16793600,
+  "internalDocumentSourceGroupMaxMemoryBytes": 104857600,
+  "internalQueryMaxBlockingSortMemoryUsageBytes": 33554432,
+  "internalQueryProhibitBlockingMergeOnMongoS": 0,
+  "internalQueryMaxAddToSetBytes": 104857600,
+  "internalDocumentSourceSetWindowFieldsMaxMemoryBytes": 104857600,
+  "internalQueryFrameworkControl": "trySbeRestricted",
+  "internalQueryPlannerIgnoreIndexWithCollationForRegex": 1
+ },
+ "command": {
+  "aggregate": "usinas",
+  "pipeline": [
+   {
+    "$match": {
+     "tempo.ano": {
+      "$gte": 2021,
+      "$lte": 2025
+     }
+    }
+   },
+   {
+    "$group": {
+     "_id": "$tempo.ano_mes",
+     "qtd_usinas": {
+      "$sum": 1
+     },
+     "potencia_kw": {
+      "$sum": "$potencia_kw"
+     },
+     "_n_pot": {
+      "$sum": {
+       "$cond": [
+        {
+         "$eq": [
+          {
+           "$type": "$potencia_kw"
+          },
+          "double"
+         ]
+        },
+        1,
+        0
+       ]
+      }
+     },
+     "min_data": {
+      "$min": "$tempo.data"
+     }
+    }
+   },
+   {
+    "$set": {
+     "potencia_kw": {
+      "$cond": [
+       {
+        "$gt": [
+         "$_n_pot",
+         0
+        ]
+       },
+       "$potencia_kw",
+       null
+      ]
+     }
+    }
+   },
+   {
+    "$project": {
+     "_id": 0,
+     "ano_mes": "$_id",
+     "pos_lei_14300": {
+      "$gte": [
+       "$min_data",
+       "2023-01-07 00:00:00"
+      ]
+     },
+     "qtd_usinas": 1,
+     "potencia_kw": 1
+    }
+   },
+   {
+    "$sort": {
+     "ano_mes": 1
+    }
+   }
+  ],
+  "cursor": {},
+  "$db": "dw_geracao_distribuida"
+ },
+ "ok": 1.0,
+ "$clusterTime": {
+  "clusterTime": "Timestamp(1795985035, 3)",
+  "signature": {
+   "hash": "b'\\xaf[\\x8ci\\\\\\xdb^a\\x08ynW5\\xbfF-(d\\xd0>'",
+   "keyId": 7647216075418894360
+  }
+ },
+ "operationTime": "Timestamp(1795985035, 3)"
+}
+
+-- q06_crescimento_anual_uf
+{
+ "explainVersion": "1",
+ "stages": [
+  {
+   "$cursor": {
+    "queryPlanner": {
+     "namespace": "dw_geracao_distribuida.usinas",
+     "parsedQuery": {
+      "$and": [
+       {
+        "tempo.ano": {
+         "$lte": 2025
+        }
+       },
+       {
+        "tempo.ano": {
+         "$gte": 2015
+        }
+       },
+       {
+        "local.uf": {
+         "$not": {
+          "$in": [
+           "ignorado",
+           "não informado"
+          ]
+         }
+        }
+       }
+      ]
+     },
+     "indexFilterSet": false,
+     "queryHash": "C093A079",
+     "planCacheShapeHash": "C093A079",
+     "planCacheKey": "27DECA81",
+     "optimizationTimeMillis": 0,
+     "maxIndexedOrSolutionsReached": false,
+     "maxIndexedAndSolutionsReached": false,
+     "maxScansToExplodeReached": false,
+     "prunedSimilarIndexes": false,
+     "winningPlan": {
+      "isCached": false,
+      "stage": "PROJECTION_DEFAULT",
+      "transformBy": {
+       "local.uf": 1,
+       "potencia_kw": 1,
+       "tempo.ano": 1,
+       "_id": 0
+      },
+      "inputStage": {
+       "stage": "FETCH",
+       "inputStage": {
+        "stage": "IXSCAN",
+        "keyPattern": {
+         "tempo.ano": 1,
+         "local.uf": 1
+        },
+        "indexName": "tempo.ano_1_local.uf_1",
+        "isMultiKey": false,
+        "multiKeyPaths": {
+         "tempo.ano": [],
+         "local.uf": []
+        },
+        "isUnique": false,
+        "isSparse": false,
+        "isPartial": false,
+        "indexVersion": 2,
+        "direction": "forward",
+        "indexBounds": {
+         "tempo.ano": [
+          "[2015, 2025]"
+         ],
+         "local.uf": [
+          "[MinKey, \"ignorado\")",
+          "(\"ignorado\", \"não informado\")",
+          "(\"não informado\", MaxKey]"
+         ]
+        }
+       }
+      }
+     },
+     "rejectedPlans": []
+    },
+    "executionStats": {
+     "executionSuccess": true,
+     "nReturned": 417806,
+     "executionTimeMillis": 3008,
+     "totalKeysExamined": 417808,
+     "totalDocsExamined": 417806,
+     "executionStages": {
+      "isCached": false,
+      "stage": "PROJECTION_DEFAULT",
+      "nReturned": 417806,
+      "executionTimeMillisEstimate": 1973,
+      "works": 417808,
+      "advanced": 417806,
+      "needTime": 1,
+      "needYield": 0,
+      "saveState": 152,
+      "restoreState": 152,
+      "isEOF": 1,
+      "transformBy": {
+       "local.uf": 1,
+       "potencia_kw": 1,
+       "tempo.ano": 1,
+       "_id": 0
+      },
+      "inputStage": {
+       "stage": "FETCH",
+       "nReturned": 417806,
+       "executionTimeMillisEstimate": 1333,
+       "works": 417808,
+       "advanced": 417806,
+       "needTime": 1,
+       "needYield": 0,
+       "saveState": 152,
+       "restoreState": 152,
+       "isEOF": 1,
+       "docsExamined": 417806,
+       "alreadyHasObj": 0,
+       "inputStage": {
+        "stage": "IXSCAN",
+        "nReturned": 417806,
+        "executionTimeMillisEstimate": 852,
+        "works": 417808,
+        "advanced": 417806,
+        "needTime": 1,
+        "needYield": 0,
+        "saveState": 152,
+        "restoreState": 152,
+        "isEOF": 1,
+        "keyPattern": {
+         "tempo.ano": 1,
+         "local.uf": 1
+        },
+        "indexName": "tempo.ano_1_local.uf_1",
+        "isMultiKey": false,
+        "multiKeyPaths": {
+         "tempo.ano": [],
+         "local.uf": []
+        },
+        "isUnique": false,
+        "isSparse": false,
+        "isPartial": false,
+        "indexVersion": 2,
+        "direction": "forward",
+        "indexBounds": {
+         "tempo.ano": [
+          "[2015, 2025]"
+         ],
+         "local.uf": [
+          "[MinKey, \"ignorado\")",
+          "(\"ignorado\", \"não informado\")",
+          "(\"não informado\", MaxKey]"
+         ]
+        },
+        "keysExamined": 417808,
+        "seeks": 2,
+        "dupsTested": 0,
+        "dupsDropped": 0
+       }
+      }
+     }
+    }
+   },
+   "nReturned": 417806,
+   "executionTimeMillisEstimate": 2184
+  },
+  {
+   "$group": {
+    "_id": {
+     "uf": "$local.uf",
+     "ano": "$tempo.ano"
+    },
+    "qtd_usinas": {
+     "$sum": {
+      "$const": 1
+     }
+    },
+    "potencia_kw": {
+     "$sum": "$potencia_kw"
+    },
+    "_n_pot": {
+     "$sum": {
+      "$cond": [
+       {
+        "$eq": [
+         {
+          "$type": [
+           "$potencia_kw"
+          ]
+         },
+         {
+          "$const": "double"
+         }
+        ]
+       },
+       {
+        "$const": 1
+       },
+       {
+        "$const": 0
+       }
+      ]
+     }
+    }
+   },
+   "maxAccumulatorMemoryUsageBytes": {
+    "qtd_usinas": 37376,
+    "potencia_kw": 37376,
+    "_n_pot": 37376
+   },
+   "totalOutputDataSizeBytes": 161768,
+   "usedDisk": false,
+   "spills": 0,
+   "spilledDataStorageSize": 0,
+   "numBytesSpilledEstimate": 0,
+   "spilledRecords": 0,
+   "nReturned": 292,
+   "executionTimeMillisEstimate": 3005
+  },
+  {
+   "$set": {
+    "potencia_kw": {
+     "$cond": [
+      {
+       "$gt": [
+        "$_n_pot",
+        {
+         "$const": 0
+        }
+       ]
+      },
+      "$potencia_kw",
+      {
+       "$const": null
+      }
+     ]
+    }
+   },
+   "nReturned": 292,
+   "executionTimeMillisEstimate": 3006
+  },
+  {
+   "$sort": {
+    "sortKey": {
+     "_id.uf": 1,
+     "_id.ano": 1
+    }
+   },
+   "totalDataSizeSortedBytesEstimate": 185128,
+   "usedDisk": false,
+   "spills": 0,
+   "spilledDataStorageSize": 0,
+   "nReturned": 292,
+   "executionTimeMillisEstimate": 3006
+  },
+  {
+   "$_internalSetWindowFields": {
+    "partitionBy": "$_id.uf",
+    "sortBy": {
+     "_id.ano": 1
+    },
+    "output": {
+     "_prev": {
+      "$shift": {
+       "by": -1,
+       "output": "$potencia_kw",
+       "default": null
+      }
+     }
+    }
+   },
+   "maxFunctionMemoryUsageBytes": {
+    "_prev": 0
+   },
+   "maxTotalMemoryUsageBytes": 2248,
+   "usedDisk": false,
+   "nReturned": 292,
+   "executionTimeMillisEstimate": 3006
+  },
+  {
+   "$project": {
+    "qtd_usinas": true,
+    "potencia_kw": true,
+    "uf": "$_id.uf",
+    "ano": "$_id.ano",
+    "crescimento": {
+     "$cond": [
+      {
+       "$eq": [
+        "$_prev",
+        {
+         "$const": null
+        }
+       ]
+      },
+      {
+       "$const": null
+      },
+      {
+       "$subtract": [
+        {
+         "$divide": [
+          "$potencia_kw",
+          "$_prev"
+         ]
+        },
+        {
+         "$const": 1
+        }
+       ]
+      }
+     ]
+    },
+    "_id": false
+   },
+   "nReturned": 292,
+   "executionTimeMillisEstimate": 3006
+  },
+  {
+   "$sort": {
+    "sortKey": {
+     "uf": 1,
+     "ano": 1
+    }
+   },
+   "totalDataSizeSortedBytesEstimate": 122932,
+   "usedDisk": false,
+   "spills": 0,
+   "spilledDataStorageSize": 0,
+   "nReturned": 292,
+   "executionTimeMillisEstimate": 3008
+  }
+ ],
+ "queryShapeHash": "7AAE16BC34DF938903C45B13C93FA86429BA13DA1AC5653619B9E648A0B15F18",
+ "serverInfo": {
+  "host": "ac-6aoikkk-shard-00-01.6e4dyvz.mongodb.net",
+  "port": 27017,
+  "version": "8.0.39-patch-a3d00565977",
+  "gitVersion": "006f5e693ffeb7c76a8833334050a8ff648c2985"
+ },
+ "serverParameters": {
+  "internalQueryFacetBufferSizeBytes": 104857600,
+  "internalQueryFacetMaxOutputDocSizeBytes": 104857600,
+  "internalLookupStageIntermediateDocumentMaxSizeBytes": 16793600,
+  "internalDocumentSourceGroupMaxMemoryBytes": 104857600,
+  "internalQueryMaxBlockingSortMemoryUsageBytes": 33554432,
+  "internalQueryProhibitBlockingMergeOnMongoS": 0,
+  "internalQueryMaxAddToSetBytes": 104857600,
+  "internalDocumentSourceSetWindowFieldsMaxMemoryBytes": 104857600,
+  "internalQueryFrameworkControl": "trySbeRestricted",
+  "internalQueryPlannerIgnoreIndexWithCollationForRegex": 1
+ },
+ "command": {
+  "aggregate": "usinas",
+  "pipeline": [
+   {
+    "$match": {
+     "tempo.ano": {
+      "$gte": 2015,
+      "$lte": 2025
+     },
+     "local.uf": {
+      "$nin": [
+       "ignorado",
+       "não informado"
+      ]
+     }
+    }
+   },
+   {
+    "$group": {
+     "_id": {
+      "uf": "$local.uf",
+      "ano": "$tempo.ano"
+     },
+     "qtd_usinas": {
+      "$sum": 1
+     },
+     "potencia_kw": {
+      "$sum": "$potencia_kw"
+     },
+     "_n_pot": {
+      "$sum": {
+       "$cond": [
+        {
+         "$eq": [
+          {
+           "$type": "$potencia_kw"
+          },
+          "double"
+         ]
+        },
+        1,
+        0
+       ]
+      }
+     }
+    }
+   },
+   {
+    "$set": {
+     "potencia_kw": {
+      "$cond": [
+       {
+        "$gt": [
+         "$_n_pot",
+         0
+        ]
+       },
+       "$potencia_kw",
+       null
+      ]
+     }
+    }
+   },
+   {
+    "$setWindowFields": {
+     "partitionBy": "$_id.uf",
+     "sortBy": {
+      "_id.ano": 1
+     },
+     "output": {
+      "_prev": {
+       "$shift": {
+        "output": "$potencia_kw",
+        "by": -1
+       }
+      }
+     }
+    }
+   },
+   {
+    "$project": {
+     "_id": 0,
+     "uf": "$_id.uf",
+     "ano": "$_id.ano",
+     "qtd_usinas": 1,
+     "potencia_kw": 1,
+     "crescimento": {
+      "$cond": [
+       {
+        "$eq": [
+         "$_prev",
+         null
+        ]
+       },
+       null,
+       {
+        "$subtract": [
+         {
+          "$divide": [
+           "$potencia_kw",
+           "$_prev"
+          ]
+         },
+         1
+        ]
+       }
+      ]
+     }
+    }
+   },
+   {
+    "$sort": {
+     "uf": 1,
+     "ano": 1
+    }
+   }
+  ],
+  "cursor": {},
+  "$db": "dw_geracao_distribuida"
+ },
+ "ok": 1.0,
+ "$clusterTime": {
+  "clusterTime": "Timestamp(1795985039, 1)",
+  "signature": {
+   "hash": "b'?l\\xe8d\\xfb\\xd8\\xcf\"\\xd4\\'b\\xc0U\\xb2\\xb4\\xf8o\\xcb\\x13)'",
+   "keyId": 7647216075418894360
+  }
+ },
+ "operationTime": "Timestamp(1795985039, 1)"
+}

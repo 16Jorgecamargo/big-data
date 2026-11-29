@@ -38,7 +38,7 @@ ORDER BY kw_por_100k_hab DESC, a.uf;
 -- Q3: mediana de dias até a conexão e taxa de atraso por distribuidora (janela de 2022, mín. 1.000 pedidos conectados)
 SELECT d.sigla, COUNT(*) AS qtd_pedidos,
        PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY f.dias_ate_conexao) AS mediana_dias,
-       AVG(CASE WHEN f.atrasado THEN 1.0 WHEN NOT f.atrasado THEN 0.0 END) AS taxa_atraso
+       AVG(CASE WHEN f.atrasado THEN 1 WHEN NOT f.atrasado THEN 0 END) AS taxa_atraso
 FROM gold.fato_pedido f
 JOIN gold.dim_municipio m ON m.sk_municipio = f.sk_municipio
 JOIN gold.dim_distribuidora d ON d.sk_distribuidora = f.sk_distribuidora
@@ -60,7 +60,7 @@ WITH c AS (
   GROUP BY m.regiao, s.motivo_situacao
 ), r AS (
   SELECT regiao, motivo_situacao, qtd,
-         qtd * 1.0 / SUM(qtd) OVER (PARTITION BY regiao) AS participacao,
+         qtd * 1.0E0 / SUM(qtd) OVER (PARTITION BY regiao) AS participacao,
          ROW_NUMBER() OVER (PARTITION BY regiao ORDER BY qtd DESC, motivo_situacao) AS posicao
   FROM c
 )
@@ -128,7 +128,7 @@ WITH c AS (
     AND (:uf IS NULL OR m.uf = :uf)
   GROUP BY t.ano, mo.modalidade
 )
-SELECT ano, modalidade, qtd_usinas, qtd_usinas * 1.0 / SUM(qtd_usinas) OVER (PARTITION BY ano) AS participacao
+SELECT ano, modalidade, qtd_usinas, qtd_usinas * 1.0E0 / SUM(qtd_usinas) OVER (PARTITION BY ano) AS participacao
 FROM c
 ORDER BY ano, modalidade;
 
@@ -157,6 +157,6 @@ WITH c AS (
     AND (:uf IS NULL OR m.uf = :uf)
   GROUP BY m.uf, f.tipo_pessoa
 )
-SELECT uf, tipo_pessoa, qtd_usinas, potencia_kw, qtd_usinas * 1.0 / SUM(qtd_usinas) OVER (PARTITION BY uf) AS participacao
+SELECT uf, tipo_pessoa, qtd_usinas, potencia_kw, qtd_usinas * 1.0E0 / SUM(qtd_usinas) OVER (PARTITION BY uf) AS participacao
 FROM c
 ORDER BY uf, tipo_pessoa;

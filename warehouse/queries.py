@@ -31,6 +31,7 @@ def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("--run", action="store_true")
     ap.add_argument("--out", default="spark", help="subpasta de data/results")
+    ap.add_argument("--serving", action="store_true", help="roda sobre o recorte de data/serving em vez da gold inteira")
     args = ap.parse_args(argv)
     from pyspark.sql import SparkSession
 
@@ -41,6 +42,9 @@ def main(argv=None):
     rows = []
     for name, sql in load_queries().items():
         t0 = time.perf_counter()
+        if args.serving:
+            # mesmo SQL, só troca a tabela do catálogo pelo Parquet do recorte
+            sql = re.sub(r"\bgold\.(\w+)", lambda m: f"parquet.`file://{ROOT / 'data' / 'serving' / m.group(1)}`", sql)
         df = spark.sql(render(sql, DEFAULTS)).toPandas()
         dt = time.perf_counter() - t0
         df.to_parquet(out / f"{name}.parquet", index=False)

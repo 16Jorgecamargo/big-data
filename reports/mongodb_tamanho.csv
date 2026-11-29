@@ -1,0 +1,8 @@
+objeto,documentos,dados_mb,indices_mb,armazenamento_mb,observacao
+agg_potencia_per_capita_uf_ano,135,0.01,0.04,0.02,nuvem
+agg_prazo_distribuidora,92,0.01,0.04,0.02,nuvem
+agg_usinas_mes_uf,3644,0.39,0.17,0.13,nuvem
+pedidos,169805,101.83,8.41,16.48,nuvem
+populacao,27855,2.1,1.17,0.57,nuvem
+usinas,475252,207.07,24.6,36.0,nuvem
+banco_inteiro,676783,311.41,34.43,53.23,nuvem

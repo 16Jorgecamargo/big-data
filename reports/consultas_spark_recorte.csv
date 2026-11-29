@@ -1,0 +1,11 @@
+consulta,linhas,tempo_s
+q01_conexoes_mensais,60,14.92
+q02_potencia_per_capita_uf,27,4.373
+q03_prazo_distribuidora,28,2.838
+q04_motivos_regiao,15,2.175
+q05_perfil_classe_regiao,39,2.353
+q06_crescimento_anual_uf,292,2.419
+q07_top_municipios_per_capita,20,2.174
+q08_participacao_modalidade_ano,50,1.976
+q09_porte_fonte_regiao,11,1.708
+q10_tipo_pessoa_uf,63,1.524

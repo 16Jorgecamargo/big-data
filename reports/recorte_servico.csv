@@ -1,0 +1,14 @@
+tabela,linhas_gold,linhas_recorte,criterio
+dim_tempo,5389,5389,completa
+dim_municipio,5574,5574,completa
+dim_distribuidora,135,135,completa
+dim_classe_consumo,71,71,completa
+dim_geracao,24,24,completa
+dim_modalidade,6,6,completa
+dim_situacao,185,185,completa
+agg_usinas_mes_uf,3644,3644,completa
+agg_potencia_per_capita_uf_ano,135,135,completa
+agg_prazo_distribuidora,92,92,completa
+populacao_municipio_ano,27855,27855,completa
+fato_usina,4749357,475252,amostra estratificada de 10% por UF × ano de conexão × classe GD (hash do id)
+fato_pedido,1696613,169805,amostra estratificada de 10% por UF × distribuidora × ano × janela de 2022 (hash do id)

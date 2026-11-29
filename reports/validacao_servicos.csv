@@ -1,0 +1,11 @@
+consulta,linhas_spark,spark_x_postgres,spark_x_mongo,detalhe,observacao
+q01_conexoes_mensais,60,ok,ok,,nuvem
+q02_potencia_per_capita_uf,27,ok,ok,,nuvem
+q03_prazo_distribuidora,28,ok,ok,,nuvem
+q04_motivos_regiao,15,ok,ok,,nuvem
+q05_perfil_classe_regiao,39,ok,ok,,nuvem
+q06_crescimento_anual_uf,292,ok,ok,,nuvem
+q07_top_municipios_per_capita,20,ok,ok,,nuvem
+q08_participacao_modalidade_ano,50,ok,ok,,nuvem
+q09_porte_fonte_regiao,11,ok,ok,,nuvem
+q10_tipo_pessoa_uf,63,ok,ok,,nuvem

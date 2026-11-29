@@ -1,0 +1,15 @@
+objeto,tipo,total_mb,dados_mb,indices_mb,observacao
+fato_usina,tabela,85.53,36.12,49.41,nuvem
+fato_pedido,tabela,34.77,15.19,19.58,nuvem
+populacao_municipio_ano,tabela,1.9,1.25,0.65,nuvem
+dim_municipio,tabela,0.83,0.45,0.38,nuvem
+dim_tempo,tabela,0.55,0.32,0.23,nuvem
+mv_usinas_mes_uf,materialized view,0.3,0.25,0.05,nuvem
+dim_situacao,tabela,0.07,0.02,0.05,nuvem
+dim_distribuidora,tabela,0.05,0.01,0.04,nuvem
+mv_potencia_per_capita_uf_ano,materialized view,0.05,0.02,0.03,nuvem
+dim_modalidade,tabela,0.05,0.01,0.04,nuvem
+mv_prazo_distribuidora,materialized view,0.04,0.01,0.03,nuvem
+dim_classe_consumo,tabela,0.03,0.01,0.02,nuvem
+dim_geracao,tabela,0.03,0.01,0.02,nuvem
+banco_inteiro,pg_database_size,135.44,,,nuvem
