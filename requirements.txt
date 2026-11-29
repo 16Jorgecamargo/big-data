@@ -14,3 +14,7 @@ pytest==8.4.2
 jupyter==1.1.1
 pypandoc_binary==1.17
 weasyprint==70.0
+pymongo==4.20.2
+streamlit==1.67.0
+psutil==7.2.2
+python-pptx==1.0.2

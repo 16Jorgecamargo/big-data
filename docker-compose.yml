@@ -1,4 +1,76 @@
+x-hadoop: &hadoop
+  build: ./docker
+  image: big-data-hadoop-spark:3.4.1-4.0.1
+  volumes:
+    - .:/app
+
 services:
+  namenode:
+    <<: *hadoop
+    command: namenode
+    hostname: namenode
+    ports: ["127.0.0.1:${HDFS_UI_PORT:-9870}:9870"]
+    volumes:
+      - .:/app
+      - namenode:/hadoop/dfs/name
+    healthcheck:
+      test: ["CMD-SHELL", "hdfs dfsadmin -safemode get | grep -q OFF"]
+      interval: 10s
+      retries: 30
+
+  datanode1:
+    <<: *hadoop
+    command: datanode
+    hostname: datanode1
+    volumes:
+      - .:/app
+      - datanode1:/hadoop/dfs/data
+    depends_on: [namenode]
+
+  datanode2:
+    <<: *hadoop
+    command: datanode
+    hostname: datanode2
+    volumes:
+      - .:/app
+      - datanode2:/hadoop/dfs/data
+    depends_on: [namenode]
+
+  resourcemanager:
+    <<: *hadoop
+    command: resourcemanager
+    hostname: resourcemanager
+    ports: ["127.0.0.1:${YARN_UI_PORT:-8088}:8088"]
+    depends_on: [namenode]
+
+  nodemanager1:
+    <<: *hadoop
+    command: nodemanager
+    hostname: nodemanager1
+    depends_on: [resourcemanager]
+
+  nodemanager2:
+    <<: *hadoop
+    command: nodemanager
+    hostname: nodemanager2
+    depends_on: [resourcemanager]
+
+  spark-history:
+    <<: *hadoop
+    command: history
+    hostname: spark-history
+    ports: ["127.0.0.1:${SPARK_HISTORY_PORT:-18080}:18080"]
+    depends_on: [namenode]
+
+  spark-client:
+    <<: *hadoop
+    command: client
+    hostname: spark-client
+    working_dir: /app
+    ports: ["127.0.0.1:${SPARK_UI_PORT:-4040}:4040"]
+    env_file: .env
+    depends_on: [namenode, resourcemanager]
+
   postgres:
     image: postgres:17.6
     env_file: .env
@@ -7,7 +79,7 @@ services:
       POSTGRES_USER: ${PG_USER}
       POSTGRES_PASSWORD: ${PG_PASSWORD}
     ports:
-      - "${PG_PORT}:5432"
+      - "127.0.0.1:${PG_PORT}:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
@@ -16,5 +88,20 @@ services:
       timeout: 5s
       retries: 10
 
+  # substituto local do Atlas; mesmo código, só muda a URI
+  mongo:
+    image: mongo:8.0
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: root
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_ROOT_PASSWORD:-troque_aqui}
+    ports:
+      - "127.0.0.1:27018:27017"
+    volumes:
+      - mongodata:/data/db
+
 volumes:
   pgdata:
+  namenode:
+  datanode1:
+  datanode2:
+  mongodata:
