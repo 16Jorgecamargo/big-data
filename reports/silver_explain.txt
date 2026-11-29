@@ -1,0 +1,175 @@
+== Physical Plan ==
+AdaptiveSparkPlan (29)
++- Project (28)
+   +- SortMergeJoin Inner (27)
+      :- Sort (11)
+      :  +- Exchange (10)
+      :     +- Filter (9)
+      :        +- Window (8)
+      :           +- Sort (7)
+      :              +- Exchange (6)
+      :                 +- HashAggregate (5)
+      :                    +- Exchange (4)
+      :                       +- HashAggregate (3)
+      :                          +- Filter (2)
+      :                             +- Scan parquet  (1)
+      +- Sort (26)
+         +- Exchange (25)
+            +- Project (24)
+               +- Filter (23)
+                  +- Window (22)
+                     +- Sort (21)
+                        +- Exchange (20)
+                           +- HashAggregate (19)
+                              +- Exchange (18)
+                                 +- HashAggregate (17)
+                                    +- HashAggregate (16)
+                                       +- Exchange (15)
+                                          +- HashAggregate (14)
+                                             +- Filter (13)
+                                                +- Scan parquet  (12)
+
+
+(1) Scan parquet 
+Output [3]: [potencia_kw#6584, ano_mes#6588, uf#6597]
+Batched: true
+Location: InMemoryFileIndex [hdfs://namenode:9000/datalake/silver/usinas]
+PartitionFilters: [isnotnull(uf#6597)]
+PushedFilters: [IsNotNull(ano_mes)]
+ReadSchema: struct<potencia_kw:double,ano_mes:string>
+
+(2) Filter
+Input [3]: [potencia_kw#6584, ano_mes#6588, uf#6597]
+Condition : isnotnull(ano_mes#6588)
+
+(3) HashAggregate
+Input [3]: [potencia_kw#6584, ano_mes#6588, uf#6597]
+Keys [2]: [uf#6597, ano_mes#6588]
+Functions [2]: [partial_count(1), partial_sum(potencia_kw#6584)]
+Aggregate Attributes [2]: [count#6652L, sum#6653]
+Results [4]: [uf#6597, ano_mes#6588, count#6654L, sum#6655]
+
+(4) Exchange
+Input [4]: [uf#6597, ano_mes#6588, count#6654L, sum#6655]
+Arguments: hashpartitioning(uf#6597, ano_mes#6588, 64), ENSURE_REQUIREMENTS, [plan_id=4405]
+
+(5) HashAggregate
+Input [4]: [uf#6597, ano_mes#6588, count#6654L, sum#6655]
+Keys [2]: [uf#6597, ano_mes#6588]
+Functions [2]: [count(1), sum(potencia_kw#6584)]
+Aggregate Attributes [2]: [count(1)#6601L, sum(potencia_kw#6584)#6602]
+Results [5]: [uf#6597, substr(ano_mes#6588, 1, 4) AS ano#6598, ano_mes#6588, count(1)#6601L AS qtd_usinas#6599L, sum(potencia_kw#6584)#6602 AS soma_potencia_kw#6600]
+
+(6) Exchange
+Input [5]: [uf#6597, ano#6598, ano_mes#6588, qtd_usinas#6599L, soma_potencia_kw#6600]
+Arguments: hashpartitioning(uf#6597, 64), ENSURE_REQUIREMENTS, [plan_id=4408]
+
+(7) Sort
+Input [5]: [uf#6597, ano#6598, ano_mes#6588, qtd_usinas#6599L, soma_potencia_kw#6600]
+Arguments: [uf#6597 ASC NULLS FIRST, ano_mes#6588 ASC NULLS FIRST], false, 0
+
+(8) Window
+Input [5]: [uf#6597, ano#6598, ano_mes#6588, qtd_usinas#6599L, soma_potencia_kw#6600]
+Arguments: [avg(soma_potencia_kw#6600) windowspecdefinition(uf#6597, ano_mes#6588 ASC NULLS FIRST, specifiedwindowframe(RowFrame, -2, currentrow$())) AS media_movel_3m_potencia_kw#6619], [uf#6597], [ano_mes#6588 ASC NULLS FIRST]
+
+(9) Filter
+Input [6]: [uf#6597, ano#6598, ano_mes#6588, qtd_usinas#6599L, soma_potencia_kw#6600, media_movel_3m_potencia_kw#6619]
+Condition : isnotnull(ano#6598)
+
+(10) Exchange
+Input [6]: [uf#6597, ano#6598, ano_mes#6588, qtd_usinas#6599L, soma_potencia_kw#6600, media_movel_3m_potencia_kw#6619]
+Arguments: hashpartitioning(ano#6598, uf#6597, 64), ENSURE_REQUIREMENTS, [plan_id=4426]
+
+(11) Sort
+Input [6]: [uf#6597, ano#6598, ano_mes#6588, qtd_usinas#6599L, soma_potencia_kw#6600, media_movel_3m_potencia_kw#6619]
+Arguments: [ano#6598 ASC NULLS FIRST, uf#6597 ASC NULLS FIRST], false, 0
+
+(12) Scan parquet 
+Output [3]: [potencia_kw#6631, ano_mes#6635, uf#6644]
+Batched: true
+Location: InMemoryFileIndex [hdfs://namenode:9000/datalake/silver/usinas]
+PushedFilters: [IsNotNull(ano_mes)]
+ReadSchema: struct<potencia_kw:double,ano_mes:string>
+
+(13) Filter
+Input [3]: [potencia_kw#6631, ano_mes#6635, uf#6644]
+Condition : (isnotnull(ano_mes#6635) AND isnotnull(substr(ano_mes#6635, 1, 4)))
+
+(14) HashAggregate
+Input [3]: [potencia_kw#6631, ano_mes#6635, uf#6644]
+Keys [2]: [uf#6644, ano_mes#6635]
+Functions [1]: [partial_sum(potencia_kw#6631)]
+Aggregate Attributes [1]: [sum#6658]
+Results [3]: [uf#6644, ano_mes#6635, sum#6659]
+
+(15) Exchange
+Input [3]: [uf#6644, ano_mes#6635, sum#6659]
+Arguments: hashpartitioning(uf#6644, ano_mes#6635, 64), ENSURE_REQUIREMENTS, [plan_id=4412]
+
+(16) HashAggregate
+Input [3]: [uf#6644, ano_mes#6635, sum#6659]
+Keys [2]: [uf#6644, ano_mes#6635]
+Functions [1]: [sum(potencia_kw#6631)]
+Aggregate Attributes [1]: [sum(potencia_kw#6631)#6602]
+Results [3]: [uf#6644, substr(ano_mes#6635, 1, 4) AS ano#6645, sum(potencia_kw#6631)#6602 AS soma_potencia_kw#6647]
+
+(17) HashAggregate
+Input [3]: [uf#6644, ano#6645, soma_potencia_kw#6647]
+Keys [2]: [ano#6645, uf#6644]
+Functions [1]: [partial_sum(soma_potencia_kw#6647)]
+Aggregate Attributes [1]: [sum#6656]
+Results [3]: [ano#6645, uf#6644, sum#6657]
+
+(18) Exchange
+Input [3]: [ano#6645, uf#6644, sum#6657]
+Arguments: hashpartitioning(ano#6645, uf#6644, 64), ENSURE_REQUIREMENTS, [plan_id=4416]
+
+(19) HashAggregate
+Input [3]: [ano#6645, uf#6644, sum#6657]
+Keys [2]: [ano#6645, uf#6644]
+Functions [1]: [sum(soma_potencia_kw#6647)]
+Aggregate Attributes [1]: [sum(soma_potencia_kw#6647)#6609]
+Results [3]: [ano#6645, uf#6644, sum(soma_potencia_kw#6647)#6609 AS _pot_ano#6603]
+
+(20) Exchange
+Input [3]: [ano#6645, uf#6644, _pot_ano#6603]
+Arguments: hashpartitioning(ano#6645, 64), ENSURE_REQUIREMENTS, [plan_id=4419]
+
+(21) Sort
+Input [3]: [ano#6645, uf#6644, _pot_ano#6603]
+Arguments: [ano#6645 ASC NULLS FIRST, _pot_ano#6603 DESC NULLS LAST], false, 0
+
+(22) Window
+Input [3]: [ano#6645, uf#6644, _pot_ano#6603]
+Arguments: [dense_rank(_pot_ano#6603) windowspecdefinition(ano#6645, _pot_ano#6603 DESC NULLS LAST, specifiedwindowframe(RowFrame, unboundedpreceding$(), currentrow$())) AS rank_potencia_uf_ano#6610], [ano#6645], [_pot_ano#6603 DESC NULLS LAST]
+
+(23) Filter
+Input [4]: [ano#6645, uf#6644, _pot_ano#6603, rank_potencia_uf_ano#6610]
+Condition : isnotnull(uf#6644)
+
+(24) Project
+Output [3]: [ano#6645, uf#6644, rank_potencia_uf_ano#6610]
+Input [4]: [ano#6645, uf#6644, _pot_ano#6603, rank_potencia_uf_ano#6610]
+
+(25) Exchange
+Input [3]: [ano#6645, uf#6644, rank_potencia_uf_ano#6610]
+Arguments: hashpartitioning(ano#6645, uf#6644, 64), ENSURE_REQUIREMENTS, [plan_id=4427]
+
+(26) Sort
+Input [3]: [ano#6645, uf#6644, rank_potencia_uf_ano#6610]
+Arguments: [ano#6645 ASC NULLS FIRST, uf#6644 ASC NULLS FIRST], false, 0
+
+(27) SortMergeJoin
+Left keys [2]: [ano#6598, uf#6597]
+Right keys [2]: [ano#6645, uf#6644]
+Join type: Inner
+Join condition: None
+
+(28) Project
+Output [7]: [ano#6598, uf#6597, ano_mes#6588, qtd_usinas#6599L, soma_potencia_kw#6600, media_movel_3m_potencia_kw#6619, rank_potencia_uf_ano#6610]
+Input [9]: [uf#6597, ano#6598, ano_mes#6588, qtd_usinas#6599L, soma_potencia_kw#6600, media_movel_3m_potencia_kw#6619, ano#6645, uf#6644, rank_potencia_uf_ano#6610]
+
+(29) AdaptiveSparkPlan
+Output [7]: [ano#6598, uf#6597, ano_mes#6588, qtd_usinas#6599L, soma_potencia_kw#6600, media_movel_3m_potencia_kw#6619, rank_potencia_uf_ano#6610]
+Arguments: isFinalPlan=false
+

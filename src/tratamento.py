@@ -167,8 +167,8 @@ def read_bronze(spark, name, ufs, anos=None):
     return df.toDF(*[to_snake(c) for c in df.columns])
 
 
-def process_requests(spark, args, log, pop, ibge_codes):
-    raw = read_bronze(spark, "pedidos", args.ufs, args.anos)
+def process_requests(spark, args, log, pop, ibge_codes, read=read_bronze, silver=SILVER, bc=F.broadcast):
+    raw = read(spark, "pedidos", args.ufs, args.anos)
     keep = [
         "sig_agente_distribuicao", "cod_municipio_ibge", "nom_municipio", "dat_solicitacao",
         "dat_prz_envio", "dat_inj", "dat_lim", "dat_orcamento_conexao", "dat_vistoria", "dsc_fonte_geracao",
@@ -228,8 +228,8 @@ def process_requests(spark, args, log, pop, ibge_codes):
         .withColumn("atrasado", F.when(F.col("dat_conexao").isNotNull() & F.col("dat_limite").isNotNull(), F.col("dat_conexao") > F.col("dat_limite")))
         .withColumn("dentro_da_janela", F.coalesce(F.col("dat_solicitacao").between(WINDOW[0], WINDOW[1]), F.lit(False)))
         .withColumn("pop_ano", F.when(F.year("dat_solicitacao").between(*POP_YEARS), F.year("dat_solicitacao")))
-        .join(F.broadcast(ibge_codes), F.col("cod_raw") == F.col("ibge_cod"), "left")
-        .join(F.broadcast(pop), (F.col("cod_raw") == F.col("pop_cod")) & (F.col("pop_ano") == F.col("pop_ano_ref")), "left")
+        .join(bc(ibge_codes), F.col("cod_raw") == F.col("ibge_cod"), "left")
+        .join(bc(pop), (F.col("cod_raw") == F.col("pop_cod")) & (F.col("pop_ano") == F.col("pop_ano_ref")), "left")
         .withColumn("cod_municipio", F.when(F.col("ibge_cod").isNotNull(), F.col("cod_raw")).otherwise(F.lit("ignorado")))
         .withColumn("ano", F.coalesce(F.year("dat_solicitacao").cast("string"), F.lit("desconhecido")))
         .withColumn("a_cod_fora_ibge", F.col("ibge_cod").isNull())
@@ -299,13 +299,13 @@ def process_requests(spark, args, log, pop, ibge_codes):
         "dias_ate_conexao", "atrasado", "classe_gd", "populacao", "flag_outlier_potencia", "protocolo_ambiguo",
         "dentro_da_janela", "ano",
     )
-    out.repartition("ano", "uf").write.mode("overwrite").partitionBy("ano", "uf").parquet(str(SILVER / "pedidos"))
+    out.repartition("ano", "uf").write.mode("overwrite").partitionBy("ano", "uf").parquet(f"{silver}/pedidos")
     d.unpersist()
     return raw_n, n, r["a_pop_sem_match"]
 
 
-def process_plants(spark, args, log, pop, ibge_codes):
-    raw = read_bronze(spark, "usinas", args.ufs)
+def process_plants(spark, args, log, pop, ibge_codes, read=read_bronze, silver=SILVER, bc=F.broadcast):
+    raw = read(spark, "usinas", args.ufs)
     keep = [
         "cod_empreendimento", "sig_agente", "cod_municipio_ibge", "nom_municipio", "dsc_classe_consumo",
         "dsc_sub_grupo_tarifario", "cod_u_fibge", "dsc_modalidade_habilitado", "qtd_uc_recebe_credito",
@@ -329,7 +329,7 @@ def process_plants(spark, args, log, pop, ibge_codes):
     max_date = u.agg(F.max(F.col("dat_geracao_conjunto_dados").cast("date"))).first()[0]
     mx = F.lit(max_date)
 
-    t = read_bronze(spark, "usinas_tecnicas_fv", None)
+    t = read(spark, "usinas_tecnicas_fv", None)
     t_n = t.count()
     date_ok = F.trim("dat_conexao").rlike(r"^\d{4}-\d{2}-\d{2}$") | F.trim("dat_conexao").rlike(r"^\d{2}/\d{2}/\d{4}$")
     t = t.filter(blank(F.col("dat_conexao")) | date_ok)
@@ -391,8 +391,8 @@ def process_plants(spark, args, log, pop, ibge_codes):
         .withColumn("ano_mes", F.date_format("dat_conexao", "yyyy-MM"))
         .withColumn("tem_tecnica", ~F.col("a_sem_tecnica"))
         .withColumn("pop_ano", F.lit(POP_YEARS[1]))
-        .join(F.broadcast(ibge_codes), F.col("cod_raw") == F.col("ibge_cod"), "left")
-        .join(F.broadcast(pop), (F.col("cod_raw") == F.col("pop_cod")) & (F.col("pop_ano") == F.col("pop_ano_ref")), "left")
+        .join(bc(ibge_codes), F.col("cod_raw") == F.col("ibge_cod"), "left")
+        .join(bc(pop), (F.col("cod_raw") == F.col("pop_cod")) & (F.col("pop_ano") == F.col("pop_ano_ref")), "left")
         .withColumn("cod_municipio", F.when(F.col("ibge_cod").isNotNull(), F.col("cod_raw")).otherwise(F.lit("ignorado")))
         .withColumn("a_cod_fora_ibge", F.col("ibge_cod").isNull())
         .withColumn("a_pop_sem_match", F.col("populacao").isNull())
@@ -436,7 +436,7 @@ def process_plants(spark, args, log, pop, ibge_codes):
         "dat_conexao", "ano_mes", "fabricante_modulo", "fabricante_inversor", "qtd_modulos", "area_arranjo_m2",
         "populacao", "flag_outlier_potencia", "classe_gd", "tem_tecnica",
     )
-    out.repartition("uf").write.mode("overwrite").partitionBy("uf").parquet(str(SILVER / "usinas"))
+    out.repartition("uf").write.mode("overwrite").partitionBy("uf").parquet(f"{silver}/usinas")
     u.unpersist()
     return raw_n, n, r["a_pop_sem_match"]
 

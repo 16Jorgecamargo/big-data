@@ -117,18 +117,7 @@ def resource_urls(package: str) -> list[dict]:
     ]
 
 
-def csv_to_bronze(spark, csv_path, out_dir, encoding, sep, partition_cols):
-    df = spark.read.csv(
-        str(csv_path),
-        header=True,
-        inferSchema=False,
-        sep=sep,
-        encoding="ISO-8859-1" if encoding == "latin-1" else encoding,
-        quote='"',
-        multiLine=False,
-    )
-    header = df.columns
-
+def uf_and_year(header):
     # translate tira os acentos; Spark não tem unaccent nativo
     uf_source = "NomUF" if "NomUF" in header else "SigUF"
     uf_key = F.translate(
@@ -141,6 +130,23 @@ def csv_to_bronze(spark, csv_path, out_dir, encoding, sep, partition_cols):
         uf = F.coalesce(F.when(F.trim(F.col("SigUF")) != "", F.upper(F.trim(F.col("SigUF")))), F.lit("desconhecido"))
     year = F.substring(F.col("DatSolicitacao"), 1, 4) if "DatSolicitacao" in header else F.lit("")
     year = F.when(year.rlike("^[0-9]{4}$"), year).otherwise(F.lit("desconhecido"))
+
+    return uf, year
+
+
+def csv_to_bronze(spark, csv_path, out_dir, encoding, sep, partition_cols):
+    df = spark.read.csv(
+        str(csv_path),
+        header=True,
+        inferSchema=False,
+        sep=sep,
+        encoding="ISO-8859-1" if encoding == "latin-1" else encoding,
+        quote='"',
+        multiLine=False,
+    )
+    header = df.columns
+
+    uf, year = uf_and_year(header)
 
     if "ano" in partition_cols:
         df = df.withColumn("ano", year)
