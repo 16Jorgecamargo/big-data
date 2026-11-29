@@ -23,21 +23,21 @@ pedidos: fonte de geração fora de solar/hidráulica/eólica,Mapear para 'OUTRO
 pedidos: colunas constantes ou sem uso,"Descartar DatGeracaoConjuntoDados (constante), NomUF (a partição uf já traz a sigla) e demais campos fora do modelo","Sem informação nova; colunas, não linhas, são afetadas",1707601,1707601,0
 pedidos: população por município e ano,"Junção por (cod_municipio, ano de dat_solicitacao); sem data, ano fora de 2021..2025 ou município 'ignorado' ficam sem população (sem clipar)","População só existe de 2021 a 2025. Sem correspondência: 13829 (0.81%): 2887 sem data, 10942 com ano fora do intervalo, 0 com município ignorado (podem se sobrepor)",1707601,1707601,13829
 pedidos: variáveis derivadas,dat_conexao=DatInj (início da injeção); dias_ate_conexao; atrasado = dat_conexao > dat_limite (nulo se faltar uma); ano_mes; classe_gd (micro <= 75 kW); regiao pelo 1º dígito do código do município,"Insumo da gold; colunas novas, nenhuma linha alterada",1707601,1707601,0
-usinas: nomes em CamelCase e tudo texto na bronze,Renomear para snake_case e converter tipos só na silver,Bronze fica intocada,4735908,4735908,0
-usinas: mesmo cod_empreendimento em mais de uma linha (inclui duplicatas exatas),Ficar com a atualização cadastral mais recente,Uma usina = um código,4735908,4735908,0
-técnicas FV: linhas com colunas deslocadas (DatConexao não é data e campos numéricos com texto),Descartar as linhas,Os valores não são recuperáveis,4665875,4665695,180
-técnicas FV: chave repetida,Manter uma linha por código,Evita multiplicar usinas no join,4665695,4665695,0
-usinas: sem linha nas técnicas FV (junção left por CodEmpreendimento = CodGeracaoDistribuida),"Manter a usina com fabricante, módulos, área e dat_conexao nulos",76398 sem técnica (1.61%); 76522 ficam sem dat_conexao e fora da série mensal,4735908,4735908,76398
-técnicas FV: DatConexao fora de 2012-01-01..2026-11-10,Nulificar a data e manter a usina,Data absurda distorce a série temporal,4735908,4735908,124
-técnicas FV: módulos > 20.000 ou <= 0,Nulificar qtd_modulos,Fisicamente impossível para micro/minigeração,4735908,4735908,239
-técnicas FV: área do arranjo > 100.000 m² ou <= 0,Nulificar area_arranjo_m2,Fisicamente impossível,4735908,4735908,576
-usinas: potência <= 0 ou > 5000 kW,Nulificar e manter a linha,Mesmo critério dos pedidos,4735908,4735908,6
-usinas: outliers de potência por classe_gd,"Marcar flag_outlier_potencia (cerca IQR 1,5x por classe: mini: [-587.50, 1272.50]; micro: [-2.39, 14.65]) sem remover",Sistemas grandes são reais,4735908,4735908,604646
-usinas: categorias vazias,Trocar vazio por 'ignorado',Evita perder linhas em agrupamentos,4735908,4735908,514
-usinas: subgrupo/modalidade/fonte/classe com rótulos e caixas diferentes,"trim, caixa alta, sem acento e mapas (modalidade e fonte alinhadas aos pedidos; REBR -> RESIDENCIAL BAIXA RENDA)",Permite comparar usinas e pedidos,4735908,4735908,3854
-usinas: fonte fora de solar/hidráulica/eólica,Mapear para 'OUTROS',Poucas linhas; agrupar evita categorias soltas,4735908,4735908,572
-usinas: município fora do IBGE,Manter com cod_municipio='ignorado',Sem código válido não há população,4735908,4735908,0
-usinas: CPF/CNPJ e nome do titular (dado pessoal),CPF/CNPJ vira tipo_pessoa (cai para SigTipoConsumidor se ilegível); nome nunca sai da bronze,LGPD; 2108 linhas ficam 'ignorado',4735908,4735908,0
-usinas: colunas 100% vazias ou constantes,"Descartar CodSubGrupoTarifario, SigModalidadeEmpreendimento, AnmPeriodoReferencia, DatGeracaoConjuntoDados e campos sem uso (CEP, subestação, CNPJ da distribuidora)","Sem informação; colunas, não linhas, são afetadas",4735908,4735908,0
-usinas: população por município e ano,"Junção por (cod_municipio, 2025): população mais recente para taxas de estoque",Sem correspondência (município 'ignorado' ou fora do IBGE): 0 (0.00%),4735908,4735908,0
+usinas: nomes em CamelCase e tudo texto na bronze,Renomear para snake_case e converter tipos só na silver,Bronze fica intocada,4749357,4749357,0
+usinas: mesmo cod_empreendimento em mais de uma linha (inclui duplicatas exatas),Ficar com a atualização cadastral mais recente,Uma usina = um código,4749357,4749357,0
+técnicas FV: linhas com colunas deslocadas (DatConexao não é data e campos numéricos com texto),Descartar as linhas,Os valores não são recuperáveis,4748453,4748277,176
+técnicas FV: chave repetida,Manter uma linha por código,Evita multiplicar usinas no join,4748277,4748277,0
+usinas: sem linha nas técnicas FV (junção left por CodEmpreendimento = CodGeracaoDistribuida),"Manter a usina com fabricante, módulos, área e dat_conexao nulos",1081 sem técnica (0.02%); 1217 ficam sem dat_conexao e fora da série mensal,4749357,4749357,1081
+técnicas FV: DatConexao fora de 2012-01-01..2026-11-27,Nulificar a data e manter a usina,Data absurda distorce a série temporal,4749357,4749357,136
+técnicas FV: módulos > 20.000 ou <= 0,Nulificar qtd_modulos,Fisicamente impossível para micro/minigeração,4749357,4749357,179
+técnicas FV: área do arranjo > 100.000 m² ou <= 0,Nulificar area_arranjo_m2,Fisicamente impossível,4749357,4749357,558
+usinas: potência <= 0 ou > 5000 kW,Nulificar e manter a linha,Mesmo critério dos pedidos,4749357,4749357,6
+usinas: outliers de potência por classe_gd,"Marcar flag_outlier_potencia (cerca IQR 1,5x por classe: mini: [-595.00, 1285.00]; micro: [-2.42, 14.70]) sem remover",Sistemas grandes são reais,4749357,4749357,605767
+usinas: categorias vazias,Trocar vazio por 'ignorado',Evita perder linhas em agrupamentos,4749357,4749357,514
+usinas: subgrupo/modalidade/fonte/classe com rótulos e caixas diferentes,"trim, caixa alta, sem acento e mapas (modalidade e fonte alinhadas aos pedidos; REBR -> RESIDENCIAL BAIXA RENDA)",Permite comparar usinas e pedidos,4749357,4749357,3854
+usinas: fonte fora de solar/hidráulica/eólica,Mapear para 'OUTROS',Poucas linhas; agrupar evita categorias soltas,4749357,4749357,572
+usinas: município fora do IBGE,Manter com cod_municipio='ignorado',Sem código válido não há população,4749357,4749357,0
+usinas: CPF/CNPJ e nome do titular (dado pessoal),CPF/CNPJ vira tipo_pessoa (cai para SigTipoConsumidor se ilegível); nome nunca sai da bronze,LGPD; 2108 linhas ficam 'ignorado',4749357,4749357,0
+usinas: colunas 100% vazias ou constantes,"Descartar CodSubGrupoTarifario, SigModalidadeEmpreendimento, AnmPeriodoReferencia, DatGeracaoConjuntoDados e campos sem uso (CEP, subestação, CNPJ da distribuidora)","Sem informação; colunas, não linhas, são afetadas",4749357,4749357,0
+usinas: população por município e ano,"Junção por (cod_municipio, 2025): população mais recente para taxas de estoque",Sem correspondência (município 'ignorado' ou fora do IBGE): 0 (0.00%),4749357,4749357,0
 distribuidoras com siglas diferentes entre pedidos e usinas,"Só trim + caixa alta; harmonização completa fica fora do escopo (comparar só por UF/município, não por distribuidora)","52 siglas nos pedidos, 103 nas usinas, 21 em comum",1707601,1707601,31
