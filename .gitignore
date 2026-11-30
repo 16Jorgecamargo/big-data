@@ -1,10 +1,29 @@
+# segredos: nunca vão para o repositório (modelos em .env.example e .streamlit/secrets.toml.example)
 .env
+.streamlit/secrets.toml
+
+# ambiente e caches
 .venv/
 __pycache__/
 .pytest_cache/
 .ipynb_checkpoints/
+*.pyc
+
+# dados gerados (dezenas de GB); as pastas ficam pelo .gitkeep
 data/**
 !data/**/
 !data/**/.gitkeep
+
+# tarballs do Hadoop e do Spark baixados por docker/download.sh (1,5 GB)
 docker/dist/
-.streamlit/secrets.toml
+
+# restos do Spark/Hive quando roda fora do container
+spark-warehouse/
+metastore_db/
+derby.log
+*.part
+
+# editor e sistema
+.vscode/
+.idea/
+.DS_Store

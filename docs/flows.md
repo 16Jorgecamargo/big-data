@@ -67,7 +67,7 @@ flowchart TD
     T[src/tratamento.py<br/>bronze para silver + log_limpeza.csv] --> N2
     N2[notebook seção 3<br/>efeito da limpeza] --> G
     G[src/gold.py<br/>silver para gold + carga no Postgres] --> N3
-    N3[notebook seção 4<br/>visualizações] --> R[reports/relatorio.pdf]
+    N3[notebook seção 4<br/>visualizações] --> R[reports/relatorio.md e .docx]
 ```
 
 | Passo | Comando | Saídas |
@@ -76,7 +76,7 @@ flowchart TD
 | Coleta | `.venv/bin/python src/coleta.py` | `data/bronze/`, `reports/metadados_coleta.csv` |
 | Limpeza | `.venv/bin/python src/tratamento.py` | `data/silver/`, `reports/log_limpeza.csv` |
 | Gold | `.venv/bin/python -m src.gold` (ou `--sem-postgres`) | `data/gold/` (Parquet e CSV), schema `dw` |
-| Notebook | `.venv/bin/jupyter nbconvert --execute --inplace notebooks/projeto_final.ipynb` | gráficos e tabelas |
+| Notebook | `.venv/bin/jupyter nbconvert --to notebook --execute --inplace notebooks/projeto_final.ipynb` | gráficos e tabelas |
 
 Todos os scripts podem rodar de novo: a coleta pula o que já foi baixado, e silver, gold e logs são sobrescritos.
 
