@@ -18,7 +18,8 @@ HERE = ROOT / "supabase"
 REPORTS = ROOT / "reports"
 # dimensões antes das fatos por causa das FKs
 TABLES = ["dim_tempo", "dim_municipio", "dim_distribuidora", "dim_classe_consumo", "dim_geracao", "dim_modalidade",
-          "dim_situacao", "populacao_municipio_ano", "fato_usina", "fato_pedido"]
+          "dim_situacao", "populacao_municipio_ano", "fato_usina", "fato_pedido",
+          "agg_usinas_mes_uf", "agg_potencia_per_capita_uf_ano", "agg_prazo_distribuidora"]
 EXPLAINED = ["q01_conexoes_mensais", "q03_prazo_distribuidora", "q07_top_municipios_per_capita"]
 DEFAULTS = {"ano_ini": None, "ano_fim": None, "uf": None}
 

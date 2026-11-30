@@ -91,3 +91,31 @@ CREATE TABLE dw.fato_pedido (
   potencia_kw numeric(12, 3),
   id_pedido text PRIMARY KEY
 );
+
+-- agregados da gold completos (sem recorte): os totais nacionais do painel saem daqui, iguais aos do Mongo
+CREATE TABLE dw.agg_usinas_mes_uf (
+  ano_mes text NOT NULL,
+  uf text NOT NULL,
+  regiao text NOT NULL,
+  qtd_usinas integer NOT NULL,
+  potencia_kw double precision,
+  PRIMARY KEY (uf, ano_mes)
+);
+
+CREATE TABLE dw.agg_potencia_per_capita_uf_ano (
+  ano smallint NOT NULL,
+  uf text NOT NULL,
+  potencia_acumulada_kw double precision,
+  populacao integer NOT NULL,
+  kw_por_100k_hab double precision,
+  PRIMARY KEY (ano, uf)
+);
+
+CREATE TABLE dw.agg_prazo_distribuidora (
+  uf text NOT NULL,
+  sigla text NOT NULL,
+  qtd_pedidos integer NOT NULL,
+  mediana_dias double precision,
+  taxa_atraso double precision,
+  PRIMARY KEY (uf, sigla)
+);
