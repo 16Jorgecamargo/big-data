@@ -1,0 +1,10 @@
+{
+  "csv_0.1": 199.4,
+  "csv_0.25": 211.4,
+  "csv_0.5": 261.4,
+  "csv_1.0": 289.8,
+  "csv_gzip": 394.8,
+  "parquet_snappy": 249.6,
+  "parquet_zstd": 245.7,
+  "silver_plano": 19.6
+}

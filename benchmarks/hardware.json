@@ -1,0 +1,14 @@
+{
+  "cpu": "AMD Ryzen 5 3500U with Radeon Vega Mobile Gfx",
+  "nucleos_logicos": 8,
+  "nucleos_fisicos": 4,
+  "ram_gb": 17.4,
+  "so": "Linux-7.0.0-34-generic-x86_64-with-glibc2.39",
+  "python": "3.12.3",
+  "disco_livre_gb": 496.8,
+  "cluster": "2 datanodes, 2 NodeManagers de 2560 MB / 4 vcores, Hadoop 3.4.1, Spark 4.0.1, Java 17",
+  "executor_benchmark": "512m + 384m overhead, 1 core; AM 256m; pyspark_local = local[4] com driver 2g",
+  "pandas_teto_memoria_gb": 6,
+  "cache_so": "não limpo (drop_caches pede root no host); cada repetição abre sessão Spark nova",
+  "registrado_em": "2026-11-29T18:08:21"
+}

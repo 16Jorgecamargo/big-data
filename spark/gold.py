@@ -127,6 +127,30 @@ def build_dim_municipio_sk(spark, used_codes):
                                  "cod_ibge string, nome string, uf string, regiao string, lat double, lon double, sk_municipio int")
 
 
+def build_model(spark, usinas, pedidos, datalake, dim_municipio=None):
+    bounds = usinas.select(F.col("dat_conexao").alias("d")).union(pedidos.select("dat_solicitacao")).union(pedidos.select("dat_conexao")) \
+        .agg(F.min("d"), F.max("d")).first()
+    used = {r[0] for df in (usinas, pedidos) for r in df.select("cod_municipio").distinct().collect()}
+    geracao_cols = ["fonte_geracao", "porte", "classe_gd"]
+    dims = {
+        "dim_tempo": build_dim_tempo(spark, bounds[0], bounds[1]),
+        "dim_municipio": dim_municipio if dim_municipio is not None else build_dim_municipio_sk(spark, used),
+        "dim_distribuidora": build_dim(usinas.select(F.col("distribuidora").alias("sigla")).union(pedidos.select("distribuidora")), ["sigla"], "sk_distribuidora"),
+        "dim_classe_consumo": build_dim(usinas, ["classe_consumo", "subgrupo_tarifario"], "sk_classe"),
+        "dim_geracao": build_dim(usinas.select(*geracao_cols).unionByName(pedidos.select("fonte_geracao", F.lit(None).cast("string").alias("porte"), "classe_gd")), geracao_cols, "sk_geracao"),
+        "dim_modalidade": build_dim(usinas.select("modalidade").union(pedidos.select("modalidade")), ["modalidade"], "sk_modalidade"),
+        "dim_situacao": build_dim(pedidos, ["situacao", "status", "motivo_situacao", "necessidade_obras"], "sk_situacao"),
+    }
+    dims = {k: v.cache() for k, v in dims.items()}
+    fato_usina, fato_pedido = build_facts(usinas, pedidos, dims)
+    pop_raw = spark.read.parquet(f"{datalake}/bronze/ibge/*/populacao_municipio_ano.parquet")
+    pop = (
+        pop_raw.join(dims["dim_municipio"].select(F.col("cod_ibge").alias("cod_municipio"), "sk_municipio"), "cod_municipio")
+        .select("sk_municipio", F.col("ano").cast("int").alias("ano"), F.col("populacao").cast("int").alias("populacao"))
+    )
+    return {**dims, "fato_usina": fato_usina, "fato_pedido": fato_pedido, "populacao_municipio_ano": pop}
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("--datalake", default=DATALAKE)
@@ -143,27 +167,8 @@ def main(argv=None):
     usinas = spark.read.parquet(f"{args.datalake}/silver/usinas").cache()
     pedidos = spark.read.parquet(f"{args.datalake}/silver/pedidos").cache()
 
-    bounds = usinas.select(F.col("dat_conexao").alias("d")).union(pedidos.select("dat_solicitacao")).union(pedidos.select("dat_conexao")) \
-        .agg(F.min("d"), F.max("d")).first()
-    used = {r[0] for df in (usinas, pedidos) for r in df.select("cod_municipio").distinct().collect()}
-    geracao_cols = ["fonte_geracao", "porte", "classe_gd"]
-    dims = {
-        "dim_tempo": build_dim_tempo(spark, bounds[0], bounds[1]),
-        "dim_municipio": build_dim_municipio_sk(spark, used),
-        "dim_distribuidora": build_dim(usinas.select(F.col("distribuidora").alias("sigla")).union(pedidos.select("distribuidora")), ["sigla"], "sk_distribuidora"),
-        "dim_classe_consumo": build_dim(usinas, ["classe_consumo", "subgrupo_tarifario"], "sk_classe"),
-        "dim_geracao": build_dim(usinas.select(*geracao_cols).unionByName(pedidos.select("fonte_geracao", F.lit(None).cast("string").alias("porte"), "classe_gd")), geracao_cols, "sk_geracao"),
-        "dim_modalidade": build_dim(usinas.select("modalidade").union(pedidos.select("modalidade")), ["modalidade"], "sk_modalidade"),
-        "dim_situacao": build_dim(pedidos, ["situacao", "status", "motivo_situacao", "necessidade_obras"], "sk_situacao"),
-    }
-    dims = {k: v.cache() for k, v in dims.items()}
-    fato_usina, fato_pedido = build_facts(usinas, pedidos, dims)
-    pop_raw = spark.read.parquet(f"{args.datalake}/bronze/ibge/*/populacao_municipio_ano.parquet")
-    pop = (
-        pop_raw.join(dims["dim_municipio"].select(F.col("cod_ibge").alias("cod_municipio"), "sk_municipio"), "cod_municipio")
-        .select("sk_municipio", F.col("ano").cast("int").alias("ano"), F.col("populacao").cast("int").alias("populacao"))
-    )
-    tables = {**dims, "fato_usina": fato_usina, "fato_pedido": fato_pedido, "populacao_municipio_ano": pop}
+    tables = build_model(spark, usinas, pedidos, args.datalake)
+    dims = {k: v for k, v in tables.items() if k.startswith("dim_")}
     write_gold(spark, tables, args.datalake)
     g = {n: spark.table(f"gold.{n}") for n in tables}
     write_gold(spark, build_aggregates(g["fato_usina"], g["fato_pedido"], {k: g[k] for k in dims}, g["populacao_municipio_ano"]), args.datalake)
